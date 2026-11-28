@@ -1,36 +1,62 @@
-<img src="public/assets/logo/cornertill-logo.svg" alt="CornerTill" width="320">
+<p align="center">
+  <img src="public/assets/logo/cornertill-logo.svg" alt="CornerTill" width="320">
+</p>
 
-# CornerTill
+<p align="center">
+  A simple point of sale (POS) web app for small shops: inventory, checkout with barcode, bills, and a sales dashboard. In English and Arabic (right to left).
+</p>
 
-CornerTill (Arabic: كورنر تِل) is a simple point of sale (POS) web app for small shops: inventory, checkout, bills, and a dashboard. Formerly named Laptop POS. Website: https://cornertill.com (a KafLabs product).
+<p align="center">
+  <a href="https://cornertill.com"><b>Use it at cornertill.com</b></a> (free during the beta)
+  &nbsp;·&nbsp;
+  <a href="#try-it-with-docker"><b>Try it on your computer with Docker</b></a>
+</p>
+
+![CornerTill checkout page: product grid with stock, barcode field, and the cart with taxes and total](public/assets/screenshots/cornertill-checkout.png)
+
+If CornerTill is useful to you, please give the repository a star. Stars help other shop owners and developers find it.
+
+CornerTill (Arabic: كورنر تِل) is a KafLabs product. Its former name is Laptop POS.
+
+# Features
+
+- **Inventory:** products with name, price, stock, barcode, image, and description. Prices with or without tax. A list of the products that are out of stock.
+- **Checkout:** add products with a click, a search, or a barcode scanner. Change the quantities, take cash (with the change calculation) or a digital payment, and print the receipt.
+- **Bills:** all sales with their details. Each receipt has a QR code that opens the bill online.
+- **Dashboard:** sales, bills, cash payments, products, and the monthly sales chart.
+- **Business settings:** currency, tax rate, and logo. Owner and cashier accounts.
+- **Two languages:** English and Arabic, with a full right-to-left layout. The app selects the browser language, and a switch changes it.
+- **Stack:** Laravel 12, Inertia, React 18 with TypeScript, Tailwind CSS, and MySQL. One Docker image.
 
 The screenshots use the demo data of `database/seeders/ScreenshotDemoSeeder.php`.
 
-# Main Pages 
+| Inventory | Dashboard |
+|---|---|
+| ![Inventory page](public/assets/screenshots/cornertill-inventory.png) | ![Dashboard page](public/assets/screenshots/cornertill-dashboard.png) |
 
-### Inventory Page
+# Try it with Docker
 
-![Inventory page](public/assets/screenshots/cornertill-inventory.png)
+You need Docker with Docker Compose. This starts CornerTill and a MySQL database on your computer, with demo data:
 
-### Checkout Page
+```shell
+git clone https://github.com/Ahmad-Alkaf/CornerTill
+cd CornerTill
+echo "APP_KEY=base64:$(openssl rand -base64 32)" > .env
+docker compose up -d --build --wait
+docker compose exec app php artisan db:seed --class=ScreenshotDemoSeeder --force
+```
 
-![Checkout page](public/assets/screenshots/cornertill-checkout.png)
+Open http://localhost:8080 and log in as `ali@example.com` with the password `password`. The first build takes some minutes.
 
-### Dashboard Page
+- To make your own store, click "Register". There is no mail server: the email verification link is in `docker compose logs app`.
+- Stop: `docker compose down`. Delete all data: `docker compose down -v`.
+- `docker-compose.yml` is for a trial on your computer only (fixed database passwords, no HTTPS). For a server, see [Deploy on Coolify](#deploy-on-coolify). The license permits noncommercial use only: read [License](#license).
 
-![Dashboard page](public/assets/screenshots/cornertill-dashboard.png)
+# Contributing
 
+Open pull requests to the `dev` branch. The live site deploys from the `production` branch.
 
-# Workflow
-
-- All commits should be pushed to the `dev` branch.
-- When the `dev` branch becomes stable it will be merged to the `staging` branch.
-- So that the `staging` branch can be deployed and viewed by the client.
-- After that, if the client approves the staging, then it will be merged to `production`.
-- The `production` branch is the production environment on the server.
-
-
-# Development Environment
+# Development Environment (without Docker)
 
 Clone the repo to your local computer:
 ```shell
@@ -93,15 +119,6 @@ In a separate terminal run the Laravel app:
 ```shell
 php artisan serve
 ```
-
-# Powered by
-
-- **Laravel** as a backend.
-- **Inertia** as a glow between the backend and frontend.
-- **React** as a frontend (Typescript).
-- **Tailwind** as a salt and black pepper for React.
-- **Breeze** to create a starting scaffold of the above (Welcome, Login, Register, ...etc) pages.
-- **React Icons** to use icons from different libraries in React.
 
 # Launch switches
 
