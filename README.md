@@ -16,6 +16,12 @@
 
 If CornerTill is useful to you, please give the repository a star. Stars help other shop owners and developers find it.
 
+<div dir="rtl">
+
+**بالعربية:** كورنر تِل نظام نقاط بيع (كاشير) على الويب للمتاجر الصغيرة: إدارة المخزون، والبيع بقارئ الباركود، وطباعة الفواتير، ولوحة للمبيعات. الواجهة بالعربية والإنجليزية مع دعم كامل للاتجاه من اليمين إلى اليسار. استخدمه مجانًا خلال الفترة التجريبية على https://cornertill.com
+
+</div>
+
 CornerTill (Arabic: كورنر تِل) is a KafLabs product. Its former name is Laptop POS.
 
 # Features
