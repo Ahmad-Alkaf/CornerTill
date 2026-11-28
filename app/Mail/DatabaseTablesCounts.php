@@ -16,7 +16,7 @@ class DatabaseTablesCounts extends Mailable implements ShouldQueue
     /**
      * Create a new message instance.
      */
-    public function __construct(public $businesses, public $users, public $products, public $bills)
+    public function __construct(public $businesses, public $users, public $products, public $bills, public $newBusinesses = null, public $activeBusinesses = null)
     {
         //
     }
@@ -43,6 +43,8 @@ class DatabaseTablesCounts extends Mailable implements ShouldQueue
                 'users'=>$this->users,
                 'products'=>$this->products,
                 'bills'=>$this->bills,
+                'newBusinesses'=>$this->newBusinesses,
+                'activeBusinesses'=>$this->activeBusinesses,
             ]
         );
     }
