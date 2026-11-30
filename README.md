@@ -1,36 +1,68 @@
-<img src="public/assets/logo/cornertill-logo.svg" alt="CornerTill" width="320">
+<p align="center">
+  <img src="public/assets/logo/cornertill-logo.svg" alt="CornerTill" width="320">
+</p>
 
-# CornerTill
+<p align="center">
+  A simple point of sale (POS) web app for small shops: inventory, checkout with barcode, bills, and a sales dashboard. In English and Arabic (right to left).
+</p>
 
-CornerTill (Arabic: كورنر تِل) is a simple point of sale (POS) web app for small shops: inventory, checkout, bills, and a dashboard. Formerly named Laptop POS. Website: https://cornertill.com (a KafLabs product).
+<p align="center">
+  <a href="https://cornertill.com"><b>Use it at cornertill.com</b></a> (free during the beta)
+  &nbsp;·&nbsp;
+  <a href="#try-it-with-docker"><b>Try it on your computer with Docker</b></a>
+</p>
+
+![CornerTill checkout page: product grid with stock, barcode field, and the cart with taxes and total](public/assets/screenshots/cornertill-checkout.png)
+
+If CornerTill is useful to you, please give the repository a star. Stars help other shop owners and developers find it.
+
+<div dir="rtl">
+
+**بالعربية:** كورنر تِل نظام نقاط بيع (كاشير) على الويب للمتاجر الصغيرة: إدارة المخزون، والبيع بقارئ الباركود، وطباعة الفواتير، ولوحة للمبيعات. الواجهة بالعربية والإنجليزية مع دعم كامل للاتجاه من اليمين إلى اليسار. استخدمه مجانًا خلال الفترة التجريبية على https://cornertill.com
+
+</div>
+
+CornerTill (Arabic: كورنر تِل) is a KafLabs product. Its former name is Laptop POS.
+
+# Features
+
+- **Inventory:** products with name, price, stock, barcode, image, and description. Prices with or without tax. A list of the products that are out of stock.
+- **Checkout:** add products with a click, a search, or a barcode scanner. Change the quantities, take cash (with the change calculation) or a digital payment, and print the receipt.
+- **Bills:** all sales with their details. Each receipt has a QR code that opens the bill online.
+- **Dashboard:** sales, bills, cash payments, products, and the monthly sales chart.
+- **Business settings:** currency, tax rate, and logo. Owner and cashier accounts.
+- **Two languages:** English and Arabic, with a full right-to-left layout. The app selects the browser language, and a switch changes it.
+- **Stack:** Laravel 12, Inertia, React 18 with TypeScript, Tailwind CSS, and MySQL. One Docker image.
 
 The screenshots use the demo data of `database/seeders/ScreenshotDemoSeeder.php`.
 
-# Main Pages 
+| Inventory | Dashboard |
+|---|---|
+| ![Inventory page](public/assets/screenshots/cornertill-inventory.png) | ![Dashboard page](public/assets/screenshots/cornertill-dashboard.png) |
 
-### Inventory Page
+# Try it with Docker
 
-![Inventory page](public/assets/screenshots/cornertill-inventory.png)
+You need Docker with Docker Compose. This starts CornerTill and a MySQL database on your computer, with demo data:
 
-### Checkout Page
+```shell
+git clone https://github.com/Ahmad-Alkaf/CornerTill
+cd CornerTill
+echo "APP_KEY=base64:$(openssl rand -base64 32)" > .env
+docker compose up -d --build --wait
+docker compose exec app php artisan db:seed --class=ScreenshotDemoSeeder --force
+```
 
-![Checkout page](public/assets/screenshots/cornertill-checkout.png)
+Open http://localhost:8080 and log in as `ali@example.com` with the password `password`. The first build takes some minutes.
 
-### Dashboard Page
+- To make your own store, click "Register". There is no mail server: the email verification link is in `docker compose logs app`.
+- Stop: `docker compose down`. Delete all data: `docker compose down -v`.
+- `docker-compose.yml` is for a trial on your computer only (fixed database passwords, no HTTPS). For a server, see [Deploy on Coolify](#deploy-on-coolify). The license permits noncommercial use only: read [License](#license).
 
-![Dashboard page](public/assets/screenshots/cornertill-dashboard.png)
+# Contributing
 
+Open pull requests to the `dev` branch. The live site deploys from the `production` branch.
 
-# Workflow
-
-- All commits should be pushed to the `dev` branch.
-- When the `dev` branch becomes stable it will be merged to the `staging` branch.
-- So that the `staging` branch can be deployed and viewed by the client.
-- After that, if the client approves the staging, then it will be merged to `production`.
-- The `production` branch is the production environment on the server.
-
-
-# Development Environment
+# Development Environment (without Docker)
 
 Clone the repo to your local computer:
 ```shell
@@ -94,15 +126,6 @@ In a separate terminal run the Laravel app:
 php artisan serve
 ```
 
-# Powered by
-
-- **Laravel** as a backend.
-- **Inertia** as a glow between the backend and frontend.
-- **React** as a frontend (Typescript).
-- **Tailwind** as a salt and black pepper for React.
-- **Breeze** to create a starting scaffold of the above (Welcome, Login, Register, ...etc) pages.
-- **React Icons** to use icons from different libraries in React.
-
 # Launch switches
 
 `config/features.php` reads these variables. They hide features; they do not remove code.
@@ -151,7 +174,7 @@ Required environment variables:
 | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION` | SMTP account |
 | `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | `noreply@kaflabs.com`, `CornerTill` |
 | `MAIL_REPLY_TO_ADDRESS`, `MAIL_REPLY_TO_NAME` | `support@kaflabs.com`, `CornerTill Support` (defaults). Every email gets this Reply-To header, because the sender address has no mailbox. Empty address: no header. |
-| `ADMIN_REPORT_EMAIL` | Receiver of the daily database table counts email (scheduled task). Empty: no email; the counts go only to the log. |
+| `ADMIN_REPORT_EMAIL` | Receiver of the daily database table counts email (scheduled task): businesses, users, products, and bills, the businesses registered in the last 7 days, and the businesses with a bill in the last 7 days. Empty: no email; the counts go only to the log (`Daily Schedule: Email Me Database Tables Counts`). |
 | `SENTRY_LARAVEL_DSN` | DSN of the Sentry project for server error reports. Empty: Sentry is off. Set it as a runtime-only variable. `config/sentry.php` and `App\Support\SentryScrubber` keep the user, IP address, request body, cookies, and SQL values out of the reports. Test: `php artisan sentry:test` in the container. |
 | `SENTRY_BROWSER_DSN` | DSN of a separate Sentry project for browser error reports. Empty: the browser SDK is not downloaded and nothing is sent. Set it as a runtime-only variable; the page gets it in a `<meta>` tag. `resources/js/sentry.ts` keeps the user, cookies, headers, bodies, query strings, and console text out of the reports. In the Sentry project, keep "Prevent Storing of IP Addresses" on. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | OAuth apps, or turn the provider off with its `SOCIAL_*_ENABLED` switch |
