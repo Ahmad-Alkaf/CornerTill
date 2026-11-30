@@ -38,10 +38,15 @@ class Kernel extends ConsoleKernel
             $users = DB::table('users')->count();
             $products = DB::table('products')->count();
             $bills = DB::table('bills')->count();
-            Log::warning('Daily Schedule: Email Me Database Tables Counts: businesses(' . $businesses . '), users(' . $users . '), products(' . $products . '), bills(' . $bills . ').');
+            // Growth count: stores registered in the last 7 days, and stores
+            // that made at least one sale in the last 7 days.
+            $weekAgo = now()->subDays(7);
+            $newBusinesses = DB::table('business')->where('created_at', '>=', $weekAgo)->count();
+            $activeBusinesses = DB::table('bills')->where('created_at', '>=', $weekAgo)->distinct()->count('business_id');
+            Log::warning('Daily Schedule: Email Me Database Tables Counts: businesses(' . $businesses . '), users(' . $users . '), products(' . $products . '), bills(' . $bills . '), new businesses in 7 days(' . $newBusinesses . '), businesses with a bill in 7 days(' . $activeBusinesses . ').');
             // ADMIN_REPORT_EMAIL; no address = no email.
             if ($to = config('mail.admin_report_address'))
-                Mail::to($to)->send(new DatabaseTablesCounts($businesses,$users,$products,$bills));
+                Mail::to($to)->send(new DatabaseTablesCounts($businesses,$users,$products,$bills,$newBusinesses,$activeBusinesses));
         })->daily()->name('Email Me Database Tables Counts');
     }
 
