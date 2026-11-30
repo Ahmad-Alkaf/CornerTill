@@ -1,0 +1,48 @@
+# Try CornerTill on your computer: README.md, "Try it with Docker".
+# This file is for a local trial only. It uses fixed database passwords and
+# writes emails to the log. For a server, see README.md, "Deploy on Coolify".
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      APP_KEY: ${APP_KEY:?Put APP_KEY in .env first. See README.md, "Try it with Docker".}
+      APP_URL: http://localhost:8080
+      DB_HOST: db
+      DB_DATABASE: cornertill
+      DB_USERNAME: cornertill
+      DB_PASSWORD: cornertill
+      # No mail server: the verification and password emails go to `docker compose logs app`.
+      MAIL_MAILER: log
+      # Google login needs an OAuth app (README.md, "Deploy on Coolify").
+      SOCIAL_GOOGLE_ENABLED: "false"
+    volumes:
+      - storage:/var/www/html/storage
+    # The image health check (/api/health) passes only after the migrations,
+    # so `docker compose up --wait` returns when the app is ready.
+    healthcheck:
+      interval: 5s
+      start_period: 120s
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: cornertill
+      MYSQL_USER: cornertill
+      MYSQL_PASSWORD: cornertill
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes:
+      - mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-ucornertill", "-pcornertill"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  storage:
+  mysql:
