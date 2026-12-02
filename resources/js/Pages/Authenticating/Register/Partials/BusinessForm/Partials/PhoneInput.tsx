@@ -97,6 +97,8 @@ export function PhoneInput<
         </Menu>
         <Input
           label={t("Phone Number")}
+          // The floating <label> of Material Tailwind is not linked to the input.
+          aria-label={t("Phone Number")}
           color="teal"
           size="lg"
           type="number"
