@@ -24,7 +24,7 @@ export interface BillOperations {
   decreaseQty: (product: IProduct) => void;
   removeBillDetail: (productId: string) => void;
   /** Adds the product of a scanned barcode. false: no product or more than one. */
-  addByBarcode: (barcode: string) => Promise<boolean>;
+  addByBarcode: (barcode: string, search: string) => Promise<boolean>;
   /** Barcode lookups without an answer yet: Submit waits for them. */
   pendingScans: number;
 }
@@ -169,11 +169,13 @@ export default function Checkout({
 
   /** The product comes from the server: a scanner sends Enter right after the
    * digits, before the filtered product list arrives. */
-  async function addByBarcode(barcode: string): Promise<boolean> {
+  async function addByBarcode(barcode: string, search: string): Promise<boolean> {
     setPendingScans((n) => n + 1);
     try {
+      // The timeout lets Submit come back after a lost connection.
       const response = await axios.get<IProduct>(
-        route("product.barcode", barcode),
+        route("product.barcode", { barcode, search: search || undefined }),
+        { timeout: 10000 },
       );
       increaseQty(response.data);
       return true;

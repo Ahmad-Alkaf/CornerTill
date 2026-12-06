@@ -1,7 +1,7 @@
 import Input from "@/Components/Inputs/Input";
 import { IFilterCheckout, IProduct, PagePropsWithFilter } from "@/types";
 import { router, usePage } from "@inertiajs/react";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { FaBarcode, FaSearch } from "react-icons/fa";
 import { usePrevious } from "react-use";
@@ -28,9 +28,6 @@ export default function CheckoutHeader({
   });
 
   const prevFilter = usePrevious(filter);
-  // The number of the last barcode sent: an answer for an older code must not
-  // put that code back into the field.
-  const lastBarcodeSent = useRef(0);
 
   useEffect(() => {
     if (prevFilter) {
@@ -50,24 +47,26 @@ export default function CheckoutHeader({
 
   async function submitBarcode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const barcode = String(
-      new FormData(e.currentTarget).get("barcode") ?? "",
-    ).trim();
+    const input = e.currentTarget.elements.namedItem(
+      "barcode",
+    ) as HTMLInputElement | null;
+    const barcode = (input?.value ?? "").trim();
     if (barcode === "") {
       // Enter with an empty field adds the one product on the screen (search).
-      if (products.length === 1) increaseQty(products[0]);
+      // A code that is not a number (for example "12-34") also gives an empty
+      // value: that is not an empty field.
+      if (!input?.validity.badInput && products.length === 1)
+        increaseQty(products[0]);
       return;
     }
     // A scanner sends the digits and Enter at once, and then the next code,
     // before the filtered product list arrives. Thus empty the field at once,
     // and add the product that the server gives for this barcode.
-    const sent = ++lastBarcodeSent.current;
     setFilter((p) => ({ ...p, barcode: "" }));
-    if (await addByBarcode(barcode)) return;
-    // No product or more than one: show the code and its matches again, if no
-    // newer code was sent and the cashier did not start one. The code stays
-    // selected, so that the next scan replaces it and does not add to it.
-    if (sent !== lastBarcodeSent.current) return;
+    if (await addByBarcode(barcode, filter.search)) return;
+    // No product or more than one: show the code and its matches again, if the
+    // cashier did not start the next code. The code stays selected, so that the
+    // next scan replaces it and does not add to it.
     let shown = false;
     flushSync(() =>
       setFilter((p) => {

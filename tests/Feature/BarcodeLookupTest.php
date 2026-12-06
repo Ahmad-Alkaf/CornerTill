@@ -29,20 +29,27 @@ class BarcodeLookupTest extends TestCase
         ]);
     }
 
-    private function product(string $barcode, ?User $owner = null): Product
+    private function product(string $barcode, ?User $owner = null, string $name = 'Product'): Product
     {
         $owner ??= $this->owner;
 
+        // Fixed values for each field that the checkout search reads.
         return Product::factory()->create([
             'business_id' => $owner->business_id,
             'createdBy_id' => $owner->id,
             'barcode' => $barcode,
+            'name' => $name,
+            'description' => null,
+            'price' => 1,
+            'stock' => 5,
         ]);
     }
 
-    private function lookUp(string $barcode)
+    private function lookUp(string $barcode, ?string $search = null)
     {
-        return $this->actingAs($this->owner)->getJson(route('product.barcode', $barcode));
+        $parameters = ['barcode' => $barcode] + ($search === null ? [] : ['search' => $search]);
+
+        return $this->actingAs($this->owner)->getJson(route('product.barcode', $parameters));
     }
 
     public function test_the_exact_barcode_gives_its_product(): void
@@ -81,6 +88,25 @@ class BarcodeLookupTest extends TestCase
         $this->lookUp('999')->assertNotFound();
         $this->lookUp('770000000')->assertNotFound();
         $this->lookUp('5550000000017')->assertNotFound();
+    }
+
+    public function test_the_search_of_the_checkout_narrows_the_start_of_a_barcode(): void
+    {
+        // The cashier typed "soap" in the search and "770" in the barcode field:
+        // the list on the screen shows only the soap.
+        $soap = $this->product('7701', name: 'Soap bar');
+        $this->product('7702', name: 'Shampoo');
+
+        $this->lookUp('770')->assertNotFound();
+        $this->lookUp('770', 'soap')->assertOk()->assertJsonPath('id', $soap->id);
+    }
+
+    public function test_an_exact_barcode_does_not_need_the_search(): void
+    {
+        // A search that the cashier left in the field does not stop a scan.
+        $soap = $this->product('7701', name: 'Soap bar');
+
+        $this->lookUp('7701', 'tea')->assertOk()->assertJsonPath('id', $soap->id);
     }
 
     public function test_a_product_of_another_business_is_not_found(): void

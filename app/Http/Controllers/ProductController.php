@@ -39,7 +39,8 @@ class ProductController extends Controller
     /**
      * The product for a barcode that the cashier scanned or typed at checkout:
      * the one product with this exact barcode, else the one product whose
-     * barcode starts with it. 404 when no product or more than one matches.
+     * barcode starts with it and that matches the search of the checkout (the
+     * product list on the screen). 404 when no product or more than one matches.
      *
      * Checkout asks this for each Enter in the barcode field. A scanner sends
      * Enter right after the digits, before the filtered product list arrives.
@@ -51,7 +52,7 @@ class ProductController extends Controller
         $matches = $business->products()->where('barcode', $barcode)->limit(2)->get();
         // A prefix test without LIKE, so that "%" and "_" in the input are plain characters.
         if ($matches->isEmpty())
-            $matches = $business->products()
+            $matches = $business->products()->filter($request->only('search'))
                 ->whereRaw('substr(barcode, 1, ?) = ?', [mb_strlen($barcode), $barcode])
                 ->limit(2)->get();
 
