@@ -7,8 +7,11 @@ import { useTranslation } from "react-i18next";
 
 export default function CheckoutBtn({
   form,
+  waiting,
 }: {
   form: UseBetterForm<ICreateBill | IBill>;
+  /** A scanned product is not in the cart yet. */
+  waiting: boolean;
 }) {
   const [isCheckoutModal, setCheckoutModal] = useState<boolean>(false);
 
@@ -28,7 +31,9 @@ export default function CheckoutBtn({
           //  Some classes can not be overridden here so we use style attribute
           style={{ fontSize: "1.2rem", fontWeight: 800 }}
           className="bottom-0  h-[50px] w-full min-w-full rounded-none"
-          disabled={form.processing || form.data.bill_details.length == 0}
+          disabled={
+            form.processing || form.data.bill_details.length == 0 || waiting
+          }
           title={
             form.processing || form.data.bill_details.length == 0
               ? t("You can't Checkout with an empty cart!")

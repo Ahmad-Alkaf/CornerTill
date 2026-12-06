@@ -1,19 +1,21 @@
 import Input from "@/Components/Inputs/Input";
 import { IFilterCheckout, IProduct, PagePropsWithFilter } from "@/types";
 import { router, usePage } from "@inertiajs/react";
-import axios from "axios";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { FaBarcode, FaSearch } from "react-icons/fa";
 import { usePrevious } from "react-use";
 import { BillOperations } from "..";
 import OptionsMenu from "./OptionsMenu";
 
 export default function CheckoutHeader({
-  billOperations: { increaseQty },
+  billOperations: { increaseQty, addByBarcode },
+  products,
   productItemSize,
   setProductItemSize,
 }: {
   billOperations: BillOperations;
+  products: IProduct[];
   productItemSize: number;
   setProductItemSize: (px: number) => any;
 }) {
@@ -26,6 +28,9 @@ export default function CheckoutHeader({
   });
 
   const prevFilter = usePrevious(filter);
+  // The number of the last barcode sent: an answer for an older code must not
+  // put that code back into the field.
+  const lastBarcodeSent = useRef(0);
 
   useEffect(() => {
     if (prevFilter) {
@@ -48,21 +53,31 @@ export default function CheckoutHeader({
     const barcode = String(
       new FormData(e.currentTarget).get("barcode") ?? "",
     ).trim();
-    if (barcode === "") return;
+    if (barcode === "") {
+      // Enter with an empty field adds the one product on the screen (search).
+      if (products.length === 1) increaseQty(products[0]);
+      return;
+    }
     // A scanner sends the digits and Enter at once, and then the next code,
     // before the filtered product list arrives. Thus empty the field at once,
     // and add the product that the server gives for this barcode.
+    const sent = ++lastBarcodeSent.current;
     setFilter((p) => ({ ...p, barcode: "" }));
-    try {
-      const response = await axios.get<IProduct>(
-        route("product.barcode", barcode),
-      );
-      increaseQty(response.data);
-    } catch {
-      // No product or more than one: show the code and its matches again,
-      // if the cashier did not start the next code.
-      setFilter((p) => (p.barcode === "" ? { ...p, barcode } : p));
-    }
+    if (await addByBarcode(barcode)) return;
+    // No product or more than one: show the code and its matches again, if no
+    // newer code was sent and the cashier did not start one. The code stays
+    // selected, so that the next scan replaces it and does not add to it.
+    if (sent !== lastBarcodeSent.current) return;
+    let shown = false;
+    flushSync(() =>
+      setFilter((p) => {
+        if (p.barcode !== "") return p;
+        shown = true;
+        return { ...p, barcode };
+      }),
+    );
+    if (shown)
+      (document.getElementById("barcode") as HTMLInputElement | null)?.select();
   }
 
   return (
