@@ -9,7 +9,7 @@ import { BillOperations } from "..";
 import OptionsMenu from "./OptionsMenu";
 
 export default function CheckoutHeader({
-  billOperations: { increaseQty, addByBarcode },
+  billOperations: { increaseQty, addByBarcode, pendingScans },
   products,
   productItemSize,
   setProductItemSize,
@@ -52,10 +52,15 @@ export default function CheckoutHeader({
     ) as HTMLInputElement | null;
     const barcode = (input?.value ?? "").trim();
     if (barcode === "") {
-      // Enter with an empty field adds the one product on the screen (search).
-      // A code that is not a number (for example "12-34") also gives an empty
-      // value: that is not an empty field.
-      if (!input?.validity.badInput && products.length === 1)
+      // A code that is not a number (for example "12-34") does not come here:
+      // the browser stops the submit and shows its message (see onInvalid).
+      // Enter with an empty field adds the one product on the screen (search),
+      // but only when that list is the answer for the current search: after a
+      // scan, the list can still be the one of the typed digits for some time.
+      const listIsCurrent =
+        !filterProps.barcode &&
+        (filterProps.search ?? "").trim() === filter.search.trim();
+      if (pendingScans === 0 && listIsCurrent && products.length === 1)
         increaseQty(products[0]);
       return;
     }
@@ -75,8 +80,15 @@ export default function CheckoutHeader({
         return { ...p, barcode };
       }),
     );
-    if (shown)
-      (document.getElementById("barcode") as HTMLInputElement | null)?.select();
+    // select() also moves the focus: do not take it from another field.
+    const field = document.getElementById("barcode") as HTMLInputElement | null;
+    const active = document.activeElement;
+    if (
+      shown &&
+      field &&
+      (active === field || active === document.body || !active)
+    )
+      field.select();
   }
 
   return (
@@ -117,6 +129,9 @@ export default function CheckoutHeader({
               autoFocus
               className="remove-arrow w-full md:w-52 "
               value={filter.barcode}
+              // A code that is not a number stops the submit. Select it, so
+              // that the next scan replaces it and does not add to it.
+              onInvalid={(e) => e.currentTarget.select()}
               onChange={(v) => {
                 setFilter((p) => ({ ...p, barcode: v.target.value }));
                 // setTimeout(() => {
