@@ -39,7 +39,10 @@ export default function RightSide({
     >
       <TotalInfo bill={billOperations.form.data} />
       <CartInfo billOperations={billOperations} />
-      <CheckoutBtn form={billOperations.form} />
+      <CheckoutBtn
+        form={billOperations.form}
+        waiting={billOperations.pendingScans > 0}
+      />
     </div>
   );
 }

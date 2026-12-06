@@ -23,6 +23,10 @@ export interface BillOperations {
   increaseQty: (product: IProduct) => void;
   decreaseQty: (product: IProduct) => void;
   removeBillDetail: (productId: string) => void;
+  /** Adds the product of a scanned barcode. false: no product or more than one. */
+  addByBarcode: (barcode: string, search: string) => Promise<boolean>;
+  /** Barcode lookups without an answer yet: Submit waits for them. */
+  pendingScans: number;
 }
 /**If bill.id exist then checkout page is Editing an existed bill */
 export default function Checkout({
@@ -34,8 +38,8 @@ export default function Checkout({
   filter: IFilterBill;
   bill?: IBill;
 }>) {
-  const products: IProduct[] = paginateProducts.data;
   const beepAudio = new Audio("/assets/Audio/beep-29.mp3");
+  const [pendingScans, setPendingScans] = useState(0);
   //size in px
   const [productItemSize, setProductItemSize] = useState<number>(
     JSON.parse(localStorage.getItem("productItemSize") ?? "192"),
@@ -163,6 +167,25 @@ export default function Checkout({
     beepAudio.play();
   }
 
+  /** The product comes from the server: a scanner sends Enter right after the
+   * digits, before the filtered product list arrives. */
+  async function addByBarcode(barcode: string, search: string): Promise<boolean> {
+    setPendingScans((n) => n + 1);
+    try {
+      // The timeout lets Submit come back after a lost connection.
+      const response = await axios.get<IProduct>(
+        route("product.barcode", { barcode, search: search || undefined }),
+        { timeout: 10000 },
+      );
+      increaseQty(response.data);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setPendingScans((n) => n - 1);
+    }
+  }
+
   function removeBillDetail(productId: string) {
     setBill((b) => {
       const updatedBill = { ...b };
@@ -179,6 +202,8 @@ export default function Checkout({
     form,
     changeQty,
     removeBillDetail,
+    addByBarcode,
+    pendingScans,
   };
 
   const { t, i18n } = useTranslation();
@@ -221,7 +246,7 @@ export default function Checkout({
           <CheckoutHeader
             productItemSize={productItemSize}
             setProductItemSize={(px: number) => setProductItemSize(px)}
-            products={products}
+            products={paginateProducts.data}
             billOperations={billOperations}
           />
           <Items

@@ -36,6 +36,31 @@ class ProductController extends Controller
         return response()->json($product);
     }
 
+    /**
+     * The product for a barcode that the cashier scanned or typed at checkout:
+     * the one product with this exact barcode, else the one product whose
+     * barcode starts with it and that matches the search of the checkout (the
+     * product list on the screen). 404 when no product or more than one matches.
+     *
+     * Checkout asks this for each Enter in the barcode field. A scanner sends
+     * Enter right after the digits, before the filtered product list arrives.
+     */
+    protected function barcode(Request $request, string $barcode)
+    {
+        $business = $request->user()->business;
+
+        $matches = $business->products()->where('barcode', $barcode)->limit(2)->get();
+        // A prefix test without LIKE, so that "%" and "_" in the input are plain characters.
+        if ($matches->isEmpty())
+            $matches = $business->products()->filter($request->only('search'))
+                ->whereRaw('substr(barcode, 1, ?) = ?', [mb_strlen($barcode), $barcode])
+                ->limit(2)->get();
+
+        abort_unless($matches->count() === 1, 404);
+
+        return response()->json($matches->first());
+    }
+
     protected function store(StoreProductRequest $request)
     {
         Gate::authorize('store',Product::class);
