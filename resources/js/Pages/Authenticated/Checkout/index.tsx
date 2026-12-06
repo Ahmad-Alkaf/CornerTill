@@ -34,7 +34,6 @@ export default function Checkout({
   filter: IFilterBill;
   bill?: IBill;
 }>) {
-  const products: IProduct[] = paginateProducts.data;
   const beepAudio = new Audio("/assets/Audio/beep-29.mp3");
   //size in px
   const [productItemSize, setProductItemSize] = useState<number>(
@@ -221,7 +220,6 @@ export default function Checkout({
           <CheckoutHeader
             productItemSize={productItemSize}
             setProductItemSize={(px: number) => setProductItemSize(px)}
-            products={products}
             billOperations={billOperations}
           />
           <Items

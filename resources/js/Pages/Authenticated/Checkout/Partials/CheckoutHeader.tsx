@@ -1,6 +1,7 @@
 import Input from "@/Components/Inputs/Input";
 import { IFilterCheckout, IProduct, PagePropsWithFilter } from "@/types";
 import { router, usePage } from "@inertiajs/react";
+import axios from "axios";
 import { FormEvent, useEffect, useState } from "react";
 import { FaBarcode, FaSearch } from "react-icons/fa";
 import { usePrevious } from "react-use";
@@ -9,12 +10,10 @@ import OptionsMenu from "./OptionsMenu";
 
 export default function CheckoutHeader({
   billOperations: { increaseQty },
-  products,
   productItemSize,
   setProductItemSize,
 }: {
   billOperations: BillOperations;
-  products: IProduct[];
   productItemSize: number;
   setProductItemSize: (px: number) => any;
 }) {
@@ -44,11 +43,25 @@ export default function CheckoutHeader({
     }
   }, [filter]);
 
-  function submitBarcode(e: FormEvent) {
+  async function submitBarcode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (products.length === 1) {
-      increaseQty(products[0]);
-      setFilter((p) => ({ ...p, barcode: "" }));
+    const barcode = String(
+      new FormData(e.currentTarget).get("barcode") ?? "",
+    ).trim();
+    if (barcode === "") return;
+    // A scanner sends the digits and Enter at once, and then the next code,
+    // before the filtered product list arrives. Thus empty the field at once,
+    // and add the product that the server gives for this barcode.
+    setFilter((p) => ({ ...p, barcode: "" }));
+    try {
+      const response = await axios.get<IProduct>(
+        route("product.barcode", barcode),
+      );
+      increaseQty(response.data);
+    } catch {
+      // No product or more than one: show the code and its matches again,
+      // if the cashier did not start the next code.
+      setFilter((p) => (p.barcode === "" ? { ...p, barcode } : p));
     }
   }
 
