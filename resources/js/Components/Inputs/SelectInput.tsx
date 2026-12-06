@@ -36,6 +36,9 @@ export default function SelectInput({
     <>
       <Select
         label={t(label)}
+        // The floating <label> of Material Tailwind is not linked to the
+        // combobox button, so screen readers get no name without this.
+        aria-label={t(label)}
         placeholder={undefined}
         onPointerEnterCapture={undefined}
         onPointerLeaveCapture={undefined}
