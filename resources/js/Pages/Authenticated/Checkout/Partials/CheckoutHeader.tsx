@@ -2,13 +2,14 @@ import Input from "@/Components/Inputs/Input";
 import { IFilterCheckout, IProduct, PagePropsWithFilter } from "@/types";
 import { router, usePage } from "@inertiajs/react";
 import { FormEvent, useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { FaBarcode, FaSearch } from "react-icons/fa";
 import { usePrevious } from "react-use";
 import { BillOperations } from "..";
 import OptionsMenu from "./OptionsMenu";
 
 export default function CheckoutHeader({
-  billOperations: { increaseQty },
+  billOperations: { increaseQty, addByBarcode, pendingScans },
   products,
   productItemSize,
   setProductItemSize,
@@ -44,12 +45,50 @@ export default function CheckoutHeader({
     }
   }, [filter]);
 
-  function submitBarcode(e: FormEvent) {
+  async function submitBarcode(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (products.length === 1) {
-      increaseQty(products[0]);
-      setFilter((p) => ({ ...p, barcode: "" }));
+    const input = e.currentTarget.elements.namedItem(
+      "barcode",
+    ) as HTMLInputElement | null;
+    const barcode = (input?.value ?? "").trim();
+    if (barcode === "") {
+      // A code that is not a number (for example "12-34") does not come here:
+      // the browser stops the submit and shows its message (see onInvalid).
+      // Enter with an empty field adds the one product on the screen (search),
+      // but only when that list is the answer for the current search: after a
+      // scan, the list can still be the one of the typed digits for some time.
+      const listIsCurrent =
+        !filterProps.barcode &&
+        (filterProps.search ?? "").trim() === filter.search.trim();
+      if (pendingScans === 0 && listIsCurrent && products.length === 1)
+        increaseQty(products[0]);
+      return;
     }
+    // A scanner sends the digits and Enter at once, and then the next code,
+    // before the filtered product list arrives. Thus empty the field at once,
+    // and add the product that the server gives for this barcode.
+    setFilter((p) => ({ ...p, barcode: "" }));
+    if (await addByBarcode(barcode, filter.search)) return;
+    // No product or more than one: show the code and its matches again, if the
+    // cashier did not start the next code. The code stays selected, so that the
+    // next scan replaces it and does not add to it.
+    let shown = false;
+    flushSync(() =>
+      setFilter((p) => {
+        if (p.barcode !== "") return p;
+        shown = true;
+        return { ...p, barcode };
+      }),
+    );
+    // select() also moves the focus: do not take it from another field.
+    const field = document.getElementById("barcode") as HTMLInputElement | null;
+    const active = document.activeElement;
+    if (
+      shown &&
+      field &&
+      (active === field || active === document.body || !active)
+    )
+      field.select();
   }
 
   return (
@@ -90,6 +129,9 @@ export default function CheckoutHeader({
               autoFocus
               className="remove-arrow w-full md:w-52 "
               value={filter.barcode}
+              // A code that is not a number stops the submit. Select it, so
+              // that the next scan replaces it and does not add to it.
+              onInvalid={(e) => e.currentTarget.select()}
               onChange={(v) => {
                 setFilter((p) => ({ ...p, barcode: v.target.value }));
                 // setTimeout(() => {

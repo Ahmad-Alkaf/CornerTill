@@ -72,6 +72,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/bill', [BillController::class, 'index'])->name('bill.index');
     Route::get('/inventory', [ProductController::class, 'index'])->name('product.index'); //notice the endpoint `/inventory` can easily change but the real deal url is `product.index` that will be used in frontend.
     Route::get('/inventory/{product}', [ProductController::class, 'show'])->name('product.show');
+    Route::get('/inventory/barcode/{barcode}', [ProductController::class, 'barcode'])->name('product.barcode');
 
 
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
