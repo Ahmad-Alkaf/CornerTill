@@ -689,7 +689,7 @@ const COUNTRIES: Country[] = [
   },
   {
     name: "Sudan",
-    currencies: [{ name: "Sudanese pound" }],
+    currencies: [{ name: "Sudanese pound", symbol: "ج.س." }],
     languages: ["Arabic", "English"],
     postalCode: { format: "#####", regex: "^(\\d{5})$" },
     flag: "sd",
@@ -961,7 +961,7 @@ const COUNTRIES: Country[] = [
   },
   {
     name: "Bosnia and Herzegovina",
-    currencies: [{ name: "Bosnia and Herzegovina convertible mark" }],
+    currencies: [{ name: "Bosnia and Herzegovina convertible mark", symbol: "KM" }],
     languages: ["Bosnian", "Croatian", "Serbian"],
     postalCode: { format: "#####", regex: "^(\\d{5})$" },
     flag: "ba",

@@ -18,6 +18,18 @@ function loadBusinessDefaults(): Promise<Partial<BusinessDefaults>> {
     .catch(() => ({}));
 }
 
+/** The defaults, but the sign-up does not wait more than 3 s for them (slow connection). */
+function withTimeout(
+  defaults: Promise<Partial<BusinessDefaults>>,
+): Promise<Partial<BusinessDefaults>> {
+  return Promise.race([
+    defaults,
+    new Promise<Partial<BusinessDefaults>>((resolve) =>
+      setTimeout(() => resolve({}), 3000),
+    ),
+  ]);
+}
+
 /** `oauth`: the name and email from Google, GitHub, or X (kept in the server session, not in the URL). */
 export default function Register({
   oauth,
@@ -48,7 +60,9 @@ export default function Register({
     if (userForm.processing) return;
     userForm.setProcessing(true);
     businessForm.setProcessing(true);
-    const business = await (defaults.current ??= loadBusinessDefaults());
+    const business = await withTimeout(
+      (defaults.current ??= loadBusinessDefaults()),
+    );
     router.post(
       route("register", {
         plan: params.get("plan") ?? "",
