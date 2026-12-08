@@ -48,7 +48,7 @@
     <meta property="twitter:image" content="{{ $mediumLogo }}">
     <meta name="twitter:site" content="@Ahmad_Alkaf_">
 
-    <!-- Fonts: Figtree is bundled by Vite (resources/js/app.tsx); no font CDN. -->
+    <!-- Fonts: Figtree and IBM Plex Sans Arabic are bundled by Vite (resources/js/app.tsx); no font CDN. -->
 
     {{-- Sentry error reports from the browser (resources/js/sentry.ts).
          No tag = off. A browser DSN is public by design. --}}
