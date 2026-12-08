@@ -126,7 +126,7 @@ class DeleteBusinessTest extends TestCase
 
         $this->withUnencryptedCookie('i18next', 'ar')
             ->post('/login', ['email' => $owner->email, 'password' => 'asdfasdf']);
-        $this->assertStringContainsString('حُذف هذا النشاط التجاري', session('errors')->first('email'));
+        $this->assertStringContainsString('حُذف هذا المتجر', session('errors')->first('email'));
     }
 
     public function test_an_active_staff_account_of_a_deleted_business_is_blocked_everywhere(): void
