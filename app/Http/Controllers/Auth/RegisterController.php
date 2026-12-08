@@ -43,7 +43,10 @@ class RegisterController extends Controller
     {
         return Inertia::render('Authenticating/Register/Register', [
             'oauth' => $this->oauthInfo(),
-        ]);
+        ])->withViewData(['meta' => [
+            'title' => __('Register'),
+            'description' => __('Register your business on CornerTill.'),
+        ]]);
     }
 
     /**
