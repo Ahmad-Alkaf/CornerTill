@@ -14,7 +14,7 @@ export default function ParagraphAndControllers() {
         data-aos-delay="150"
       >
         {t(
-          "Streamline your business operations with our user-friendly Point of Sale app",
+          "Inventory, barcode checkout, receipts, and a sales dashboard. In English and Arabic.",
         )}
       </p>
       <div
