@@ -24,6 +24,25 @@ class RegisterRequest extends FormRequest
     }
 
     /**
+     * The sign-up form has no field for the country, currency, and phone code of the
+     * business: the browser sends them. A value that the rules would refuse is dropped,
+     * so the default of RegisterController applies, and the sign-up does not fail on a
+     * value that the owner cannot see or change.
+     */
+    protected function prepareForValidation(): void
+    {
+        $business = $this->input('business');
+        if (!is_array($business))
+            return;
+
+        foreach (['country' => 50, 'currency' => 5, 'countryCallingCode' => 6] as $key => $max) {
+            if (array_key_exists($key, $business) && !(is_string($business[$key]) && mb_strlen($business[$key]) <= $max))
+                unset($business[$key]);
+        }
+        $this->merge(['business' => $business]);
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, \Illuminate\Contracts\Validation\Rule|array|string>

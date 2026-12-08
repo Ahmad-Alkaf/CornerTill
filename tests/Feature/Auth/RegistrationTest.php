@@ -75,6 +75,22 @@ class RegistrationTest extends TestCase
         $this->assertSame(0.0, $business->taxPercent);
     }
 
+    public function test_a_browser_value_that_is_not_valid_gets_the_default(): void
+    {
+        // The form has no field for these values, so an error there would block the sign-up.
+        $response = $this->post('/register', $this->shortForm([
+            'country' => str_repeat('a', 51),
+            'currency' => 'Rs  රු',
+            'countryCallingCode' => ['+94'],
+        ]));
+
+        $response->assertSessionHasNoErrors()->assertRedirect(RouteServiceProvider::HOME);
+        $business = Business::where('name', 'Corner Shop')->firstOrFail();
+        $this->assertSame('', $business->country);
+        $this->assertSame('$', $business->currency);
+        $this->assertSame('', $business->countryCallingCode);
+    }
+
     public function test_two_businesses_without_a_phone_can_register(): void
     {
         $this->post('/register', $this->shortForm())->assertSessionHasNoErrors();

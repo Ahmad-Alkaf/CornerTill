@@ -1058,7 +1058,8 @@ const COUNTRIES: Country[] = [
   },
   {
     name: "Sri Lanka",
-    currencies: [{ name: "Sri Lankan rupee", symbol: "Rs  රු" }],
+    // A business currency has at most 5 characters (the old value "Rs  රු" has 6).
+    currencies: [{ name: "Sri Lankan rupee", symbol: "Rs" }],
     languages: ["Sinhala", "Tamil"],
     postalCode: { format: "#####", regex: "^(\\d{5})$" },
     flag: "lk",
