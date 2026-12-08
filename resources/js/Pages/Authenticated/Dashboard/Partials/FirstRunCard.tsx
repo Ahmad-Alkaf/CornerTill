@@ -5,6 +5,7 @@ import { displaySymbol } from "@/Utilities/currency";
 import { IBusiness, IDashboard } from "@/types";
 import { FaCircleCheck } from "react-icons/fa6";
 import { useTranslation } from "react-i18next";
+import { requestOpenNewProduct } from "@/Utilities/openNewProduct";
 
 /**
  * The next steps of a new store: add a product, then make a sale. The dashboard shows
@@ -27,7 +28,8 @@ export default function FirstRunCard({
       title: "Add your first product",
       text: "Only the name is required. Add the price, the stock, and the barcode if you have them.",
       action: "Add product",
-      href: route("product.index", { new: "product" }),
+      href: route("product.index"),
+      onClick: requestOpenNewProduct,
     },
     {
       done: firstRun.hasBill,
@@ -35,6 +37,7 @@ export default function FirstRunCard({
       text: "Open the checkout, select the product or scan its barcode, and submit the bill.",
       action: "Open checkout",
       href: route("bill.create"),
+      onClick: undefined,
     },
   ];
   // The next step is the first step that is not done.
@@ -81,7 +84,11 @@ export default function FirstRunCard({
               {!step.done && (
                 <>
                   <p className="mt-1 text-sm text-gray-700">{t(step.text)}</p>
-                  <PrimaryLink href={step.href} className="mt-3 w-fit">
+                  <PrimaryLink
+                    href={step.href}
+                    onClick={step.onClick}
+                    className="mt-3 w-fit"
+                  >
                     {step.action}
                   </PrimaryLink>
                 </>

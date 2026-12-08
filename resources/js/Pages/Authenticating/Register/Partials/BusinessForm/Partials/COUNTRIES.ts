@@ -495,7 +495,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "######", regex: "^(\\d{6})$" },
     flag: "ru",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+7",
     tax: 0.20,
   },
   {
@@ -512,7 +512,7 @@ const COUNTRIES: Country[] = [
     languages: ["English"],
     flag: "tt",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+1 868",
   },
   {
     name: "Central African Republic",
@@ -529,7 +529,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "####", regex: "^(\\d{4})$" },
     flag: "mk",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+389",
   },
   {
     name: "El Salvador",
@@ -565,7 +565,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "##########", regex: "^(\\d{10})$" },
     flag: "ir",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+98",
   },
   {
     name: "United Arab Emirates",
@@ -604,7 +604,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "### ##", regex: "^(\\d{5})$" },
     flag: "cz",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+420",
   },
   {
     name: "Hungary",
@@ -752,7 +752,7 @@ const COUNTRIES: Country[] = [
     languages: ["Arabic"],
     flag: "ps",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+970",
   },
   {
     name: "Finland",
@@ -824,7 +824,7 @@ const COUNTRIES: Country[] = [
     languages: ["Portuguese", "Tetum"],
     flag: "tl",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+670",
   },
   {
     name: "Armenia",
@@ -894,7 +894,7 @@ const COUNTRIES: Country[] = [
     languages: ["Aymara", "Guaraní", "Quechua", "Spanish"],
     flag: "bo",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+591",
     tax: 0.13,
   },
   {
@@ -935,7 +935,7 @@ const COUNTRIES: Country[] = [
     languages: ["French", "Kikongo", "Lingala", "Tshiluba", "Swahili"],
     flag: "cd",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+243",
   },
   {
     name: "Cuba",
@@ -966,7 +966,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "#####", regex: "^(\\d{5})$" },
     flag: "ba",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+387",
   },
   {
     name: "Singapore",
@@ -988,7 +988,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "@###", regex: "^([A-Z]\\d{3})$" },
     flag: "sz",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+268",
   },
   {
     name: "Belgium",
@@ -1045,7 +1045,7 @@ const COUNTRIES: Country[] = [
     languages: ["French"],
     flag: "ci",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+225",
   },
   {
     name: "Slovenia",
@@ -1164,7 +1164,7 @@ const COUNTRIES: Country[] = [
     languages: ["French", "Kikongo", "Lingala"],
     flag: "cg",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+242",
   },
   {
     name: "Eritrea",
@@ -1225,7 +1225,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "######", regex: "^(\\d{6})$" },
     flag: "vn",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+84",
     tax: 0.10,
   },
   {
@@ -1306,7 +1306,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "####", regex: "^(\\d{4})$" },
     flag: "ve",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+58",
     tax: 0.16,
   },
   {
@@ -1341,7 +1341,7 @@ const COUNTRIES: Country[] = [
     languages: ["English", "Swahili"],
     flag: "tz",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+255",
     tax: 0.18,
   },
   {
@@ -1404,7 +1404,7 @@ const COUNTRIES: Country[] = [
     languages: ["Arabic"],
     flag: "sy",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+963",
   },
   {
     name: "Kyrgyzstan",
@@ -1569,7 +1569,7 @@ const COUNTRIES: Country[] = [
     },
     flag: "kr",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+82",
     tax: 0.10,
   },
   {
@@ -1589,7 +1589,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "###-###", regex: "^(\\d{6})$" },
     flag: "kp",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+850",
   },
   {
     name: "Taiwan",
@@ -1717,7 +1717,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "####", regex: "^(\\d{4})$" },
     flag: "gw",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+245",
   },
   {
     name: "Norway",
@@ -1861,7 +1861,7 @@ const COUNTRIES: Country[] = [
     postalCode: { format: "#####", regex: "^(\\d{5})$" },
     flag: "la",
     emoji: "",
-    countryCallingCode: "",
+    countryCallingCode: "+856",
   },
 ];
 

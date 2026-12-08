@@ -103,13 +103,4 @@ class FirstRunTest extends TestCase
         $this->assertSame('', $business->country);
         $this->assertSame('', $business->countryCallingCode);
     }
-
-    public function test_the_page_links_of_the_inventory_do_not_keep_the_new_product_switch(): void
-    {
-        $this->actingAs($this->owner)->get(route('product.index', ['new' => 'product', 'search' => 'a']))
-            ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->where('products.first_page_url', fn ($url) => !str_contains($url, 'new=') && str_contains($url, 'search=a'))
-                ->etc());
-    }
 }

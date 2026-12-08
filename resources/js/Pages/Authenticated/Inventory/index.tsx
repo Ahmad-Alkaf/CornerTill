@@ -8,7 +8,7 @@ import {
 } from "@/types";
 import { Head } from "@inertiajs/react";
 import Product from "./Partials/Product";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Pagination from "@/Components/Pagination";
 import { BsSearch } from "react-icons/bs";
 import CreateEditProductModal from "@/Components/Modals/CreateEdit/ProductModal/CreateEditProductModal";
@@ -16,6 +16,7 @@ import InventoryHeader from "./Partials/InventoryHeader";
 import Footer from "@/Layouts/GuestLayout/Partials/Footer";
 import UpdateProductStockModal from "@/Components/Modals/UpdateProductStockModal";
 import { useTranslation } from "react-i18next";
+import { takeOpenNewProductRequest } from "@/Utilities/openNewProduct";
 
 export default function Inventory({
   auth,
@@ -25,19 +26,12 @@ export default function Inventory({
   filter: IFilterProduct;
 }>) {
   const products: IProduct[] = paginateProducts.data;
-  // `?new=product` (the first-run card of the dashboard) opens the form of a new product.
+  // The "Add product" button of the first-run card (dashboard) opens the form of a new product.
   const [modalAction, setModalAction] = useState<IModalAction<IProduct>>(() => ({
     state: "create",
-    open: new URLSearchParams(window.location.search).get("new") === "product",
+    open: takeOpenNewProductRequest(),
     data: null,
   }));
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("new")) return;
-    // A reload or Back must not open the form again.
-    url.searchParams.delete("new");
-    window.history.replaceState(window.history.state, "", url);
-  }, []);
   const [updateStockAction, setUpdateStockAction] = useState<
     { open: true; product: IProduct } | { open: false; product?: IProduct }
   >({ open: false });

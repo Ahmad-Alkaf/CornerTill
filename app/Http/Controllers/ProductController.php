@@ -22,8 +22,7 @@ class ProductController extends Controller
                 $query->withTrashed();
             }
         ])->filter($request->only(['search', 'stock', 'orderBy']))
-            // `new` opens the form of a new product (first-run card); the page links do not keep it.
-            ->paginate(15)->appends($request->except('new'));
+            ->paginate(15)->appends($request->all());
         return Inertia::render('Authenticated/Inventory/index', [
             'products' => $products,
             'filter' => $request->only(['search', 'stock', 'orderBy']),
