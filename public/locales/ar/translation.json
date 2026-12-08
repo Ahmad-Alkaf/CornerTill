@@ -776,5 +776,7 @@
     "to count visits and to measure how fast pages load (see section 3);": "لحساب عدد الزيارات ولقياس سرعة تحميل الصفحات (انظر القسم 3)؛",
     "<b>Cloudflare</b> provides the network, DNS, and protection for cornertill.com, and the visit and page-speed statistics (Cloudflare Web Analytics). All traffic to CornerTill passes through Cloudflare.": "<b>Cloudflare</b> توفّر الشبكة ونظام أسماء النطاقات (DNS) والحماية لموقع cornertill.com، وإحصاءات الزيارات وسرعة الصفحات (Cloudflare Web Analytics). وتمر جميع حركة البيانات إلى كورنر تِل عبر Cloudflare.",
     "To get a copy of your records, email <mail>support@kaflabs.com</mail>.": "للحصول على نسخة من سجلاتك، راسلنا على <mail>support@kaflabs.com</mail>.",
-    "Point of Sale App": "تطبيق نقاط البيع"
+    "Point of Sale App": "تطبيق نقاط البيع",
+    "Source code": "الشيفرة المصدرية",
+    "Menu": "القائمة"
 }
