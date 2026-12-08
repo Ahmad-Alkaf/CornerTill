@@ -25,7 +25,7 @@ class PageMetaTest extends TestCase
     public static function publicPages(): array
     {
         return [
-            'home' => ['/', 'Point of Sale App', 'Simplify your sales process and boost your productivity. Streamline your business operations with our user-friendly Point of Sale app.'],
+            'home' => ['/', 'Point of Sale App', 'Point of sale for small shops. Inventory, barcode checkout, receipts, and a sales dashboard. In English and Arabic.'],
             'privacy' => ['/privacy-policy', 'Privacy Policy', 'CornerTill Privacy Policy. Supplement to the KafLabs Privacy Policy.'],
             'terms' => ['/terms-and-conditions', 'Terms', 'CornerTill Terms. Supplement to the KafLabs Terms of Service.'],
         ];

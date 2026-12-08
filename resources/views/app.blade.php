@@ -15,7 +15,7 @@
         $meta = $meta ?? [];
         $appName = __(config('app.name', 'CornerTill'));
         $title = isset($meta['title']) ? $meta['title'] . "\u{202F}-\u{202F}" . $appName : $appName;
-        $description = $meta['description'] ?? __('Simplify your sales process and boost your productivity.');
+        $description = $meta['description'] ?? __('Point of sale for small shops. Inventory, barcode checkout, receipts, and a sales dashboard. In English and Arabic.');
         $url = request()->path() === '/' ? url('/') . '/' : url()->current();
         $mediumLogo = url('/assets/logo/cornertill-logo.png');
     @endphp
