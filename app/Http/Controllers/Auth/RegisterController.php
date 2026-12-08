@@ -65,8 +65,16 @@ class RegisterController extends Controller
         $emailConfirmed = is_string($oauthEmail) && $oauthEmail !== ''
             && strcasecmp($oauthEmail, (string) $registerInfo['email']) === 0;
 
-        DB::transaction(function () use ($registerInfo, $emailConfirmed, &$user) {
-            $business = new Business($registerInfo['business']);
+        // The sign-up form asks only for the business name. The browser sends the country,
+        // currency, and phone code; the owner changes them and adds the rest in the settings.
+        $businessInfo = $registerInfo['business'];
+        $businessInfo['country'] ??= '';
+        $businessInfo['currency'] ??= '$';
+        $businessInfo['countryCallingCode'] ??= '';
+        $businessInfo['taxPercent'] ??= 0;
+
+        DB::transaction(function () use ($businessInfo, $emailConfirmed, &$user) {
+            $business = new Business($businessInfo);
             $business->save();
             if ($emailConfirmed)
                 $user->email_verified_at = now();

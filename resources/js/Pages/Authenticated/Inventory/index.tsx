@@ -16,6 +16,7 @@ import InventoryHeader from "./Partials/InventoryHeader";
 import Footer from "@/Layouts/GuestLayout/Partials/Footer";
 import UpdateProductStockModal from "@/Components/Modals/UpdateProductStockModal";
 import { useTranslation } from "react-i18next";
+import { takeOpenNewProductRequest } from "@/Utilities/openNewProduct";
 
 export default function Inventory({
   auth,
@@ -25,11 +26,12 @@ export default function Inventory({
   filter: IFilterProduct;
 }>) {
   const products: IProduct[] = paginateProducts.data;
-  const [modalAction, setModalAction] = useState<IModalAction<IProduct>>({
+  // The "Add product" button of the first-run card (dashboard) opens the form of a new product.
+  const [modalAction, setModalAction] = useState<IModalAction<IProduct>>(() => ({
     state: "create",
-    open: false,
+    open: takeOpenNewProductRequest(),
     data: null,
-  });
+  }));
   const [updateStockAction, setUpdateStockAction] = useState<
     { open: true; product: IProduct } | { open: false; product?: IProduct }
   >({ open: false });

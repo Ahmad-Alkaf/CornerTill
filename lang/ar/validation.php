@@ -175,7 +175,7 @@ return [
         'stock' => 'المخزون',
         'taxIdentificationNumber' => 'الرقم الضريبي',
         'taxPercent' => 'نسبة الضريبة',
-        'business.name' => 'اسم النشاط التجاري',
+        'business.name' => 'اسم المتجر',
         'business.address' => 'العنوان',
         'business.city' => 'المدينة',
         'business.country' => 'الدولة',

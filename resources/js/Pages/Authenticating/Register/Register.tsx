@@ -1,12 +1,34 @@
-import { FormEventHandler, useState } from "react";
+import { FormEventHandler, useEffect, useRef, useState } from "react";
 import GuestFormLayout from "@/Layouts/GuestLayout/GuestFormLayout";
 import { Head, router } from "@inertiajs/react";
-import { ICreateBusiness, ICreateUser } from "@/types";
-import BusinessForm from "./Partials/BusinessForm/BusinessForm";
-import UserForm from "./Partials/UserForm";
+import UserForm, { RegisterUser } from "./Partials/UserForm";
 import useBetterForm from "@/Utilities/useBetterForm";
 import RegisterAction from "./Partials/RegisterAction";
 import { useTranslation } from "react-i18next";
+import Input from "@/Components/Inputs/Input";
+import type { BusinessDefaults } from "@/Utilities/businessDefaults";
+
+/**
+ * The country, currency, and phone code of the new business. The module (with the country
+ * list) loads after the form is visible. If it does not load, the server uses its defaults.
+ */
+function loadBusinessDefaults(): Promise<Partial<BusinessDefaults>> {
+  return import("@/Utilities/businessDefaults")
+    .then((m) => m.default())
+    .catch(() => ({}));
+}
+
+/** The defaults, but the sign-up does not wait more than 3 s for them (slow connection). */
+function withTimeout(
+  defaults: Promise<Partial<BusinessDefaults>>,
+): Promise<Partial<BusinessDefaults>> {
+  return Promise.race([
+    defaults,
+    new Promise<Partial<BusinessDefaults>>((resolve) =>
+      setTimeout(() => resolve({}), 3000),
+    ),
+  ]);
+}
 
 /** `oauth`: the name and email from Google, GitHub, or X (kept in the server session, not in the URL). */
 export default function Register({
@@ -16,30 +38,31 @@ export default function Register({
 }) {
   const params = new URLSearchParams(window.location.search);
 
-  const userForm = useBetterForm<ICreateUser>({
+  const userForm = useBetterForm<RegisterUser>({
     name: oauth?.name ?? "",
     email: oauth?.email ?? "",
     password: "",
-    password_confirmation: "",
     role: "Owner",
   });
 
-  const businessForm = useBetterForm<ICreateBusiness>({
-    name: "",
-    logo: null,
-    logoFile: null,
-    country: "",
-    city: "",
-    address: "",
-    currency: "$",
-    taxPercent: 0,
-    phone: "",
-    countryCallingCode: "",
-    taxIdentificationNumber: null,
-  });
+  // Only the name. The city, address, phone, and tax rate are in the business settings.
+  const businessForm = useBetterForm<{ name: string }>({ name: "" });
+  // Errors of the business fields that are not on this form (country, currency, phone code).
+  const [otherErrors, setOtherErrors] = useState<string[]>([]);
 
-  const submit: FormEventHandler = (e) => {
+  const defaults = useRef<Promise<Partial<BusinessDefaults>> | null>(null);
+  useEffect(() => {
+    defaults.current ??= loadBusinessDefaults();
+  }, []);
+
+  const submit: FormEventHandler = async (e) => {
     e.preventDefault();
+    if (userForm.processing) return;
+    userForm.setProcessing(true);
+    businessForm.setProcessing(true);
+    const business = await withTimeout(
+      (defaults.current ??= loadBusinessDefaults()),
+    );
     router.post(
       route("register", {
         plan: params.get("plan") ?? "",
@@ -47,26 +70,26 @@ export default function Register({
       }),
       {
         ...userForm.data,
-        business: businessForm.data,
+        business: { ...business, name: businessForm.data.name },
       } as any,
       {
         onStart: () => {
           businessForm.clearErrors();
           userForm.clearErrors();
-          userForm.setProcessing(true);
-          businessForm.setProcessing(true);
+          setOtherErrors([]);
         },
         onFinish: () => {
           userForm.setProcessing(false);
           businessForm.setProcessing(false);
         },
         onError: (e) => {
-          console.log(e);
+          const other: string[] = [];
           for (let k in e) {
-            if (k.startsWith("business."))
-              businessForm.setError(k.substring(9) as any, e[k]);
+            if (k === "business.name") businessForm.setError("name", e[k]);
+            else if (k.startsWith("business.")) other.push(e[k]);
             else userForm.setError(k as any, e[k]);
           }
+          setOtherErrors(other);
         },
       },
     );
@@ -74,28 +97,36 @@ export default function Register({
   const { t } = useTranslation();
   return (
     <GuestFormLayout>
-      <Head title={t(  "Register"   )}/>
+      <Head title={t("Register")} />
       <main className="space-y-4">
         <header>
-          <h1 className="mx-3 text-center text-3xl font-extrabold">{ t( "Register" ) }</h1>
+          <h1 className="mx-3 text-center text-3xl font-extrabold">
+            {t("Register")}
+          </h1>
         </header>
         <section>
           <form className="space-y-4" onSubmit={submit}>
-            <section>
-              <p className="text-center text-lg text-blue-gray-500">
-                { t( "Account Details" ) }
+            <UserForm form={userForm} emailFromProvider={!!oauth?.email} />
+            <Input
+              label="Business Name"
+              type="text"
+              value={businessForm.data.name}
+              errorMsg={businessForm.errors.name}
+              hideError={businessForm.isDirty("name")}
+              className="mt-1 block w-full"
+              autoComplete="organization"
+              maxLength={50}
+              onChange={(e) => businessForm.setData("name", e.target.value)}
+              required
+              disabled={businessForm.processing}
+              hint="You can add the address, phone, and tax rate later in the business settings."
+              hintProps={{ className: "!text-blue-gray-600" }}
+            />
+            {otherErrors.map((message) => (
+              <p key={message} className="ms-2 text-xs text-danger-600">
+                {message}
               </p>
-              <UserForm
-                form={userForm}
-                emailFromProvider={!!oauth?.email}
-              />
-            </section>
-            <section>
-              <p className="text-center text-lg text-blue-gray-500">
-                { t( "Business Details" ) }
-              </p>
-              <BusinessForm form={businessForm} />
-            </section>
+            ))}
             <footer>
               <RegisterAction processing={userForm.processing} />
             </footer>
