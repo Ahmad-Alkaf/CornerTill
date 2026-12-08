@@ -15,7 +15,7 @@ export default function Footer({ className = "" }: { className?: string }) {
   return (
     <div className="print:hidden">
       {/* Space for the footer, which sits at the bottom of the page. */}
-      <div className="pb-32 sm:pb-24"></div>
+      <div className="pb-40 sm:pb-32 md:pb-24"></div>
       <div className="absolute bottom-0 w-full">
         <footer
           className={
