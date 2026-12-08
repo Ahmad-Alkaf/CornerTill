@@ -8,7 +8,7 @@ import {
 } from "@/types";
 import { Head } from "@inertiajs/react";
 import Product from "./Partials/Product";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Pagination from "@/Components/Pagination";
 import { BsSearch } from "react-icons/bs";
 import CreateEditProductModal from "@/Components/Modals/CreateEdit/ProductModal/CreateEditProductModal";
@@ -25,11 +25,19 @@ export default function Inventory({
   filter: IFilterProduct;
 }>) {
   const products: IProduct[] = paginateProducts.data;
-  const [modalAction, setModalAction] = useState<IModalAction<IProduct>>({
+  // `?new=product` (the first-run card of the dashboard) opens the form of a new product.
+  const [modalAction, setModalAction] = useState<IModalAction<IProduct>>(() => ({
     state: "create",
-    open: false,
+    open: new URLSearchParams(window.location.search).get("new") === "product",
     data: null,
-  });
+  }));
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("new")) return;
+    // A reload or Back must not open the form again.
+    url.searchParams.delete("new");
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
   const [updateStockAction, setUpdateStockAction] = useState<
     { open: true; product: IProduct } | { open: false; product?: IProduct }
   >({ open: false });

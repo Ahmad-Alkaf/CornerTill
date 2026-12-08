@@ -24,6 +24,8 @@ class DashboardController extends Controller
             $monthlySales = $this->calcMonthlySales();
             $accountsBillsDailyCount = $this->accountsBillsDailyCount();
             $productsOutOfStock = $this->productsOutOfStock();
+            $business = request()->user()->business;
+            $productsCount = $business->products()->count();
             return Inertia::render('Authenticated/Dashboard/index', [
                 'dashboard' => [
                     'cards' => [
@@ -36,7 +38,7 @@ class DashboardController extends Controller
                             'increase' => $billsIncreasePercent,
                         ],
                         'cashPaymentPercentage' => $cashPaymentsPercentThisWeek,
-                        'productsCount' => request()->user()->business->products()->count(),
+                        'productsCount' => $productsCount,
                     ],
                     'charts' => [
                         'billsDailyCount' => $billsDailyCount,
@@ -44,6 +46,11 @@ class DashboardController extends Controller
                         'accountsBillsDailyCount' => $accountsBillsDailyCount,
                     ],
                     'productsOutOfStock' => $productsOutOfStock,
+                    // The first-run card shows the next steps until the store has a product and a sale.
+                    'firstRun' => [
+                        'hasProduct' => $productsCount > 0,
+                        'hasBill' => $business->bills()->exists(),
+                    ],
                 ],
             ]);
         } else

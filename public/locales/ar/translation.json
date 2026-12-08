@@ -776,5 +776,18 @@
     "to count visits and to measure how fast pages load (see section 3);": "لحساب عدد الزيارات ولقياس سرعة تحميل الصفحات (انظر القسم 3)؛",
     "<b>Cloudflare</b> provides the network, DNS, and protection for cornertill.com, and the visit and page-speed statistics (Cloudflare Web Analytics). All traffic to CornerTill passes through Cloudflare.": "<b>Cloudflare</b> توفّر الشبكة ونظام أسماء النطاقات (DNS) والحماية لموقع cornertill.com، وإحصاءات الزيارات وسرعة الصفحات (Cloudflare Web Analytics). وتمر جميع حركة البيانات إلى كورنر تِل عبر Cloudflare.",
     "To get a copy of your records, email <mail>support@kaflabs.com</mail>.": "للحصول على نسخة من سجلاتك، راسلنا على <mail>support@kaflabs.com</mail>.",
-    "Point of Sale App": "تطبيق نقاط البيع"
+    "Point of Sale App": "تطبيق نقاط البيع",
+    "You can add the address, phone, and tax rate later in the business settings.": "يمكنك إضافة العنوان ورقم الهاتف ومعدل الضريبة لاحقًا في إعدادات النشاط التجاري.",
+    "The receipts show the address.": "يظهر العنوان في الإيصالات.",
+    "Start selling in two steps": "ابدأ البيع في خطوتين",
+    "Add your first product": "أضف منتجك الأول",
+    "Only the name is required. Add the price, the stock, and the barcode if you have them.": "الاسم فقط مطلوب. أضف السعر والمخزون والباركود إن كانت لديك.",
+    "Add product": "إضافة منتج",
+    "Make your first sale": "سجّل أول عملية بيع",
+    "Open the checkout, select the product or scan its barcode, and submit the bill.": "افتح صفحة الدفع، واختر المنتج أو امسح الباركود الخاص به، ثم أرسل الفاتورة.",
+    "Open checkout": "فتح صفحة الدفع",
+    "Done": "تم",
+    "Your bills use the currency": "تستخدم فواتيرك العملة",
+    "and a tax rate of": "ومعدل ضريبة",
+    "Change them, and add your address and phone, in the business settings.": "غيّرهما، وأضف العنوان ورقم الهاتف، في إعدادات النشاط التجاري."
 }

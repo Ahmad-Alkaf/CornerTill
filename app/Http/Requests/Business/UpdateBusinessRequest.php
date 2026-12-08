@@ -34,18 +34,20 @@ class UpdateBusinessRequest extends FormRequest
             //max file 2 MB
             'logo' => 'nullable|string|max:250',
             'phone' => [
+                'nullable',
                 'string',
                 'max:15',
                 'min:4',
                 Rule::unique(Business::class)->ignore($this->user()->business_id),
             ],
-            'countryCallingCode' => 'string|max:6',
+            // An empty value is stored as '' (BusinessController::update).
+            'countryCallingCode' => 'nullable|string|max:6',
             'taxPercent' => 'decimal:0,8|min:0|max:10',
             //0.5 is 50% tax rate
             'currency' => 'string|max:5',
-            'country' => 'string|max:50',
-            'city' => 'string|max:50',
-            'address' => 'string|max:255',
+            'country' => 'nullable|string|max:50',
+            'city' => 'nullable|string|max:50',
+            'address' => 'nullable|string|max:255',
             'taxIdentificationNumber' => 'nullable|string|max:255',
         ];
     }

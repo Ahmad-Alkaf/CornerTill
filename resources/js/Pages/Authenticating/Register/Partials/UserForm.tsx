@@ -1,22 +1,22 @@
-import PrimaryButton from "@/Components/Buttons/PrimaryButton";
 import Input from "@/Components/Inputs/Input";
-import A from "@/Components/Typography/A";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
 import { ICreateUser } from "@/types";
-import { Link } from "@inertiajs/react";
 import { useEffect } from "react";
+
+/** The account fields of the sign-up form (no password confirmation). */
+export type RegisterUser = Omit<ICreateUser, "password_confirmation">;
 
 export default function UserForm({
   form,
   emailFromProvider = false,
 }: {
-  form: UseBetterForm<ICreateUser>;
+  form: UseBetterForm<RegisterUser>;
   /** The email came from Google, GitHub, or X: it is confirmed, so it cannot change here. */
   emailFromProvider?: boolean;
 }) {
   useEffect(() => {
     return () => {
-      form.reset("password", "password_confirmation");
+      form.reset("password");
     };
   }, []);
 
@@ -39,7 +39,7 @@ export default function UserForm({
         />
       </div>
 
-      <div className="mt-4">
+      <div>
         <Input
           label="Email"
           type="email"
@@ -55,7 +55,7 @@ export default function UserForm({
         />
       </div>
 
-      <div className="mt-4">
+      <div>
         <Input
           label="Password"
           type="password"
@@ -66,29 +66,11 @@ export default function UserForm({
           disabled={form.processing}
           className="mt-1 block w-full"
           autoComplete="new-password"
+          minLength={8}
           onChange={(e) => form.setData("password", e.target.value)}
           required
         />
       </div>
-
-      <div className="mt-4">
-        <Input
-          label="Confirm Password"
-          type="password"
-          name="password_confirmation"
-          value={form.data.password_confirmation}
-          errorMsg={form.errors.password_confirmation}
-          hideError={form.isDirty("password_confirmation")}
-          disabled={form.processing}
-          className="mt-1 block w-full"
-          autoComplete="new-password"
-          onChange={(e) =>
-            form.setData("password_confirmation", e.target.value)
-          }
-          required
-        />
-      </div>
-
     </>
   );
 }

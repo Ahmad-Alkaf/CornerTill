@@ -26,13 +26,15 @@ class StoreBusinessRequest extends FormRequest
         return [
             'name' => 'required|string|max:50|min:3|unique:' . Business::class,
             'logoFile' => 'nullable|image|mimes:jpeg,jpg,png,apng,bmp,webp,gif|max:2048',//max file 2 MB
-            'phone' => 'required|string|max:15|min:4|unique:' . Business::class,
-            'countryCallingCode'=>'required|string|max:6',
-            'taxPercent' => 'required|decimal:0,8|min:0|max:10',//0.5 is 50% tax rate
-            'currency' => 'required|string|max:5',
-            'country' => 'required|string|max:50',
-            'city' => 'required|string|max:50',
-            'address' => 'required|string|max:255',
+            // The sign-up form sends only the name, and the country, currency, and phone
+            // code from the browser. RegisterController gives the defaults of the others.
+            'phone' => 'nullable|string|max:15|min:4|unique:' . Business::class,
+            'countryCallingCode' => 'nullable|string|max:6',
+            'taxPercent' => 'nullable|decimal:0,8|min:0|max:10',//0.5 is 50% tax rate
+            'currency' => 'nullable|string|max:5',
+            'country' => 'nullable|string|max:50',
+            'city' => 'nullable|string|max:50',
+            'address' => 'nullable|string|max:255',
             'taxIdentificationNumber' => 'nullable|string|max:255',
         ];
     }

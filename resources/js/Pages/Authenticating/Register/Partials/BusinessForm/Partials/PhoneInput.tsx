@@ -103,11 +103,11 @@ export function PhoneInput<
           size="lg"
           type="number"
           className="remove-arrow w-full ltr:rounded-l-none rtl:rounded-r-none ltr:focus:rounded-l-none rtl:focus:rounded-r-none focus:ring-0"
-          value={form.data.phone}
+          value={form.data.phone ?? ""}
           error={!!form.errors.phone && !form.isDirty("phone")}
           onChange={(v) => form.setData("phone", v.target.value)}
           disabled={form.processing}
-          required={!form.processing}
+          required={false}
           crossOrigin={undefined}
           onPointerEnterCapture={undefined}
           onPointerLeaveCapture={undefined}

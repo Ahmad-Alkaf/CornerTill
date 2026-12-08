@@ -7,6 +7,7 @@ import useStatisticsChartsData from "./Partials/useStatisticsChartsData";
 import { StatisticsChart } from "./Partials/StatisticsChart";
 import Footer from "@/Layouts/GuestLayout/Partials/Footer";
 import OutOfStock from "./Partials/OutOfStock";
+import FirstRunCard from "./Partials/FirstRunCard";
 import { useTranslation } from "react-i18next";
 
 export default function Dashboard({
@@ -24,6 +25,13 @@ export default function Dashboard({
 
       <div className="pt-12">
         <div className="mx-auto max-w-7xl space-y-11 sm:px-6 lg:px-8">
+          {!(dashboard.firstRun.hasProduct && dashboard.firstRun.hasBill) && (
+            <FirstRunCard
+              firstRun={dashboard.firstRun}
+              business={auth.business}
+              canEditBusiness={auth.user.role === "Owner"}
+            />
+          )}
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
             {cardsData.map((props) => (
               <StatisticsCard key={props.title} {...props} />

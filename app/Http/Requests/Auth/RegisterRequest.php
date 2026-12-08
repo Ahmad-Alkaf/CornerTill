@@ -39,7 +39,8 @@ class RegisterRequest extends FormRequest
         return [
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:' . User::class,
-            'password' => ['required', 'confirmed', Password::defaults()],
+            // No confirmation field: the short sign-up form asks for the password once.
+            'password' => ['required', Password::defaults()],
             'role' => ['required', Rule::in(User::$ROLES)],
             ...$fixedBusinessRules,
         ];
