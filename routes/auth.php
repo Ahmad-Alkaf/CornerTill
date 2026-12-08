@@ -14,8 +14,12 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
 Route::middleware('guest')->group(function () {
+    // Server meta: the title is the <Head title> of the page; the description uses the page text.
     Route::get('register/method', function () {
-        return Inertia::render('Authenticating/RegisterMethod');
+        return Inertia::render('Authenticating/RegisterMethod')->withViewData(['meta' => [
+            'title' => __('Register Method'),
+            'description' => __('Signing up for CornerTill is fast and free.'),
+        ]]);
     })->name('register.method');
 
     Route::get('register', [RegisterController::class, 'create'])
