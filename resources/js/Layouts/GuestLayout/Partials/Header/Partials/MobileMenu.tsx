@@ -48,7 +48,7 @@ export default function MobileMenu() {
         aria-expanded={mobileNavOpen}
         onClick={() => setMobileNavOpen(!mobileNavOpen)}
       >
-        <span className="sr-only">Menu</span>
+        <span className="sr-only">{t("Menu")}</span>
         <svg
           className="h-6 w-6 fill-current text-gray-900"
           viewBox="0 0 24 24"
