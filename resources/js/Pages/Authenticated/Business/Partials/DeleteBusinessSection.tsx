@@ -80,7 +80,7 @@ export default function DeleteBusinessSection({
             <h2 className="text-lg font-medium text-gray-900">
               { t( "Are you sure you want to delete" ) }
               {" "}
-              <span className="text-primary-800">{business.name}</span>{" "}
+              <span className="text-primary-800">{business.name}</span>
               { t( "business?" ) }
             </h2>
 
