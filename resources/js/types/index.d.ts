@@ -102,11 +102,12 @@ export interface ICreateBusiness {
   logo: string | null;
   logoFile: File | null;
   country: string;
-  city: string;
-  address: string;
+  /** Null for a business that signed up with the short form and did not add it yet. */
+  city: string | null;
+  address: string | null;
   currency: string;
   taxPercent: number;
-  phone: string;
+  phone: string | null;
   countryCallingCode: string;
   taxIdentificationNumber: string | null;
 }
@@ -194,6 +195,8 @@ export interface IDashboard {
     accountsBillsDailyCount: { account: string; bills: number }[];
   },
   productsOutOfStock: ILaravelPaginate<IProduct>;
+  /** The store has a product, and a bill (all time). The first-run card shows until both are true. */
+  firstRun: { hasProduct: boolean; hasBill: boolean };
 }
 
 interface ICustomer extends CreatedUpdated {

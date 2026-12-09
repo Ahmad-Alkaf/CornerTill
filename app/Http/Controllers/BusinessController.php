@@ -175,6 +175,10 @@ class BusinessController extends Controller
         Gate::authorize('update', $business);
 
         $updatedBusiness = $request->validated();
+        // These columns are not nullable: an empty field is stored as ''.
+        foreach (['country', 'countryCallingCode'] as $key)
+            if (array_key_exists($key, $updatedBusiness) && $updatedBusiness[$key] === null)
+                $updatedBusiness[$key] = '';
         // The logo changes only when the request uploads a new file (logoFile) or
         // explicitly removes it (logo: null). The other forms of the business page
         // (Location & Contact, Financial) do not send `logo`: they keep the logo.

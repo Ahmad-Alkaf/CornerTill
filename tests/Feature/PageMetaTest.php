@@ -25,9 +25,12 @@ class PageMetaTest extends TestCase
     public static function publicPages(): array
     {
         return [
-            'home' => ['/', 'Point of Sale App', 'Simplify your sales process and boost your productivity. Streamline your business operations with our user-friendly Point of Sale app.'],
+            'home' => ['/', 'Point of Sale App', 'Point of sale for small shops. Inventory, barcode checkout, receipts, and a sales dashboard. In English and Arabic.'],
             'privacy' => ['/privacy-policy', 'Privacy Policy', 'CornerTill Privacy Policy. Supplement to the KafLabs Privacy Policy.'],
             'terms' => ['/terms-and-conditions', 'Terms', 'CornerTill Terms. Supplement to the KafLabs Terms of Service.'],
+            'login' => ['/login', 'Log in', 'Log in to your CornerTill account.'],
+            'register method' => ['/register/method', 'Register Method', 'Signing up for CornerTill is fast and free.'],
+            'register' => ['/register', 'Register', 'Register your business on CornerTill.'],
         ];
     }
 
@@ -57,11 +60,20 @@ class PageMetaTest extends TestCase
             ->assertSee('<meta name="description" content="سياسة الخصوصية في كورنر تِل. ملحق بسياسة الخصوصية لدى KafLabs.">', false);
     }
 
+    public function test_arabic_login_has_the_arabic_title_and_description(): void
+    {
+        config(['app.name' => 'CornerTill']);
+
+        $this->withHeader('Accept-Language', 'ar')->get('/login')->assertOk()
+            ->assertSee("<title inertia>تسجيل الدخول\u{202F}-\u{202F}كورنر تِل</title>", false)
+            ->assertSee('<meta name="description" content="سجّل الدخول إلى حسابك في كورنر تِل.">', false);
+    }
+
     public function test_other_pages_have_the_app_name_as_title_and_their_own_canonical(): void
     {
-        $this->get('/login')->assertOk()
+        $this->get('/forgot-password')->assertOk()
             ->assertSee('<title inertia>' . e(config('app.name')) . '</title>', false)
-            ->assertSee('<link rel="canonical" href="' . url('/login') . '">', false);
+            ->assertSee('<link rel="canonical" href="' . url('/forgot-password') . '">', false);
     }
 
     public function test_bill_receipt_is_not_for_search_engines(): void

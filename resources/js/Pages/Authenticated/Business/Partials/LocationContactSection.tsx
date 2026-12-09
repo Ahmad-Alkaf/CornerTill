@@ -52,23 +52,24 @@ export default function LocationContactSection({
             type="text"
             errorMsg={form.errors.city}
             hideError={form.isDirty("city")}
-            value={form.data.city}
+            value={form.data.city ?? ""}
             className="mt-1 block w-full"
-            autoComplete="city"
+            autoComplete="address-level2"
             onChange={(e) => form.setData("city", e.target.value)}
-            required
+            required={false}
             disabled={form.processing}
           />
           <Input
             label="Address"
             type="text"
-            value={form.data.address}
+            value={form.data.address ?? ""}
             errorMsg={form.errors.address}
             hideError={form.isDirty("address")}
             className="mt-1 block w-full"
-            autoComplete="address"
+            autoComplete="street-address"
+            hint="The receipts show the address."
             onChange={(e) => form.setData("address", e.target.value)}
-            required
+            required={false}
             disabled={form.processing}
           />
           <PhoneInput form={form} />

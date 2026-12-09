@@ -4,6 +4,13 @@ import "./bootstrap";
 import "./sentry";
 // Figtree (variable font, weights 300-900) from the app itself, not from a font CDN.
 import "@fontsource-variable/figtree";
+// IBM Plex Sans Arabic for the Arabic text, because Figtree has no Arabic letters.
+// Each font file has a unicode-range, so a browser downloads only the Arabic files,
+// and only for a page with Arabic text. Weight 300 uses the 400 file, 800 the 700 file.
+import "@fontsource/ibm-plex-sans-arabic/400.css";
+import "@fontsource/ibm-plex-sans-arabic/500.css";
+import "@fontsource/ibm-plex-sans-arabic/600.css";
+import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "../css/app.css";
 import i18n from "./i18n";
 import { createRoot } from "react-dom/client";

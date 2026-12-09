@@ -21,10 +21,11 @@ export default withMT({
     extend: {
       // "CornerTill Riyal Sign" has only U+20C1 (see resources/css/app.css).
       // Keep it first in each stack, so the riyal sign always shows.
+      // IBM Plex Sans Arabic comes after the Latin font: it shows only the Arabic letters.
       fontFamily: {
-        sans: [riyalSign, 'Figtree Variable', ...defaultTheme.fontFamily.sans],
-        serif: [riyalSign, 'Roboto Slab', 'serif'],
-        body: [riyalSign, 'Roboto', 'sans-serif'],
+        sans: [riyalSign, 'Figtree Variable', 'IBM Plex Sans Arabic', ...defaultTheme.fontFamily.sans],
+        serif: [riyalSign, 'Roboto Slab', 'IBM Plex Sans Arabic', 'serif'],
+        body: [riyalSign, 'Roboto', 'IBM Plex Sans Arabic', 'sans-serif'],
       },
       colors: {
         // CornerTill logo colors.

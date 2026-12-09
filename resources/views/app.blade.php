@@ -15,7 +15,7 @@
         $meta = $meta ?? [];
         $appName = __(config('app.name', 'CornerTill'));
         $title = isset($meta['title']) ? $meta['title'] . "\u{202F}-\u{202F}" . $appName : $appName;
-        $description = $meta['description'] ?? __('Simplify your sales process and boost your productivity.');
+        $description = $meta['description'] ?? __('Point of sale for small shops. Inventory, barcode checkout, receipts, and a sales dashboard. In English and Arabic.');
         $url = request()->path() === '/' ? url('/') . '/' : url()->current();
         $mediumLogo = url('/assets/logo/cornertill-logo.png');
     @endphp
@@ -48,7 +48,7 @@
     <meta property="twitter:image" content="{{ $mediumLogo }}">
     <meta name="twitter:site" content="@Ahmad_Alkaf_">
 
-    <!-- Fonts: Figtree is bundled by Vite (resources/js/app.tsx); no font CDN. -->
+    <!-- Fonts: Figtree and IBM Plex Sans Arabic are bundled by Vite (resources/js/app.tsx); no font CDN. -->
 
     {{-- Sentry error reports from the browser (resources/js/sentry.ts).
          No tag = off. A browser DSN is public by design. --}}

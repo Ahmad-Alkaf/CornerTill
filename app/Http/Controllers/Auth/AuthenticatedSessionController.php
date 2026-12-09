@@ -22,7 +22,10 @@ class AuthenticatedSessionController extends Controller
         return Inertia::render('Authenticating/Login', [
             'canResetPassword' => Route::has('password.request'),
             'status' => session('status'),
-        ]);
+        ])->withViewData(['meta' => [
+            'title' => __('Log in'),
+            'description' => __('Log in to your CornerTill account.'),
+        ]]);
     }
 
     /**

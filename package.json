@@ -44,6 +44,7 @@
         "ziggy-js": "2.6.5"
     },
     "dependencies": {
+        "@fontsource/ibm-plex-sans-arabic": "^5.3.1",
         "@material-tailwind/react": "^2.1.4",
         "@react-icons/all-files": "^4.1.0",
         "apexcharts": "^3.44.0",

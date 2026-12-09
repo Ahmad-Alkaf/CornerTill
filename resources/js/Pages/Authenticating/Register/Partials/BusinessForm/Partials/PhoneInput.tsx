@@ -27,13 +27,15 @@ export function PhoneInput<
     [],
   );
 
+  // No code yet (a business without a country): the button shows only "+", not the
+  // first country of the list.
   const country = useMemo(
     () =>
       form.data.countryCallingCode
         ? countries.find(
             (c) => c.countryCallingCode === form.data.countryCallingCode,
-          ) ?? countries[0]
-        : countries[0],
+          )
+        : undefined,
     [form.data.countryCallingCode],
   );
 
@@ -56,12 +58,14 @@ export function PhoneInput<
         ltr:rounded-r-none rtl:rounded-l-none border ltr:border-r-0 rtl:border-l-0
         border-blue-gray-200 bg-blue-gray-500/10 ltr:pl-3 rtl:pr-3 focus:outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-1"
             >
-              <img
-                src={flagUrl(country.flag)}
-                alt={country.name}
-                className="h-4 w-5 rounded object-cover"
-              />
-              {country.countryCallingCode}
+              {country && (
+                <img
+                  src={flagUrl(country.flag)}
+                  alt={country.name}
+                  className="h-4 w-5 rounded object-cover"
+                />
+              )}
+              {country?.countryCallingCode ?? (form.data.countryCallingCode || "+")}
             </Button>
           </MenuHandler>
           <MenuList
@@ -103,11 +107,11 @@ export function PhoneInput<
           size="lg"
           type="number"
           className="remove-arrow w-full ltr:rounded-l-none rtl:rounded-r-none ltr:focus:rounded-l-none rtl:focus:rounded-r-none focus:ring-0"
-          value={form.data.phone}
+          value={form.data.phone ?? ""}
           error={!!form.errors.phone && !form.isDirty("phone")}
           onChange={(v) => form.setData("phone", v.target.value)}
           disabled={form.processing}
-          required={!form.processing}
+          required={false}
           crossOrigin={undefined}
           onPointerEnterCapture={undefined}
           onPointerLeaveCapture={undefined}

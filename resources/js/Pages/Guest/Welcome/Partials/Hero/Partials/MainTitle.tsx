@@ -7,13 +7,9 @@ export default function MainTitle() {
       data-aos="zoom-y-out"
     >
       <span className="bg-gradient-to-r from-teal-400 to-secondary-500 bg-clip-text text-transparent">
-        {t("Simplify") + " "}
+        {t("Point of sale") + " "}
       </span>
-      {t("your sales process and") + " "}
-      <span className="bg-gradient-to-r from-teal-400 to-secondary-500 bg-clip-text text-transparent">
-        {t("boost")}{" "}
-      </span>
-      {t("your productivity")}
+      {t("for small shops")}
     </h1>
   );
 }
