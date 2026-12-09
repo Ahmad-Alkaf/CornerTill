@@ -100,7 +100,7 @@ Route::middleware(['guest'])->group(function () {
         ])->withViewData(['meta' => [
             // The same words as the <Head title> and the hero text of the page.
             'title' => __('Point of Sale App'),
-            'description' => __('Simplify your sales process and boost your productivity. Streamline your business operations with our user-friendly Point of Sale app.'),
+            'description' => __('Point of sale for small shops. Inventory, barcode checkout, receipts, and a sales dashboard. In English and Arabic.'),
         ]]);
     });
 });
