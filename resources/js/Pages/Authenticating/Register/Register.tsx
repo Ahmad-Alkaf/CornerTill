@@ -51,12 +51,14 @@ export default function Register({
   const [otherErrors, setOtherErrors] = useState<string[]>([]);
 
   const defaults = useRef<Promise<Partial<BusinessDefaults>> | null>(null);
+  // Start the download at the first input in the form (also a browser autofill),
+  // or 1 s after the form is visible, so that it is not part of the page load
+  // (LCP). A submit before both loads it.
+  const startDefaults = () => {
+    defaults.current ??= loadBusinessDefaults();
+  };
   useEffect(() => {
-    // Start the download 1 s after the form is visible, so that it is not
-    // part of the page load (LCP). A submit before that time loads it.
-    const timeout = window.setTimeout(() => {
-      defaults.current ??= loadBusinessDefaults();
-    }, 1000);
+    const timeout = window.setTimeout(startDefaults, 1000);
     return () => clearTimeout(timeout);
   }, []);
 
@@ -110,7 +112,12 @@ export default function Register({
           </h1>
         </header>
         <section>
-          <form className="space-y-4" onSubmit={submit}>
+          <form
+            className="space-y-4"
+            onSubmit={submit}
+            onInput={startDefaults}
+            onPointerDown={startDefaults}
+          >
             <UserForm form={userForm} emailFromProvider={!!oauth?.email} />
             <Input
               label="Business Name"
