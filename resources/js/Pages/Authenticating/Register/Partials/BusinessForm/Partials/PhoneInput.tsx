@@ -10,8 +10,20 @@ import {
 import COUNTRIES from "./COUNTRIES";
 import { IBusiness, ICreateBusiness } from "@/types";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+
+/** The country that a shared phone code shows when no other country is known. */
+const MAIN_COUNTRY_OF_CODE: Record<string, string> = {
+  "+1": "United States",
+  "+7": "Russia",
+  "+39": "Italy",
+  "+44": "United Kingdom",
+  "+262": "Réunion",
+  "+358": "Finland",
+  "+590": "Guadeloupe",
+  "+599": "Curaçao",
+};
 
 export function PhoneInput<
   T extends {
@@ -28,16 +40,23 @@ export function PhoneInput<
   );
 
   // No code yet (a business without a country): the button shows only "+", not the
-  // first country of the list.
-  const country = useMemo(
-    () =>
-      form.data.countryCallingCode
-        ? countries.find(
-            (c) => c.countryCallingCode === form.data.countryCallingCode,
-          )
-        : undefined,
-    [form.data.countryCallingCode],
-  );
+  // first country of the list. Some codes are shared (+1, +7, +44, ...): the country
+  // that the owner picked in this menu, then the country of the business, then the
+  // main country of the code, so a shop in the United Kingdom does not see the flag
+  // of Guernsey.
+  const [picked, setPicked] = useState<string | null>(null);
+  const businessCountry = (form.data as { country?: string | null }).country;
+  const country = useMemo(() => {
+    const code = form.data.countryCallingCode;
+    if (!code) return undefined;
+    const same = countries.filter((c) => c.countryCallingCode === code);
+    return (
+      same.find((c) => c.name === picked) ??
+      same.find((c) => c.name === businessCountry) ??
+      same.find((c) => c.name === MAIN_COUNTRY_OF_CODE[code]) ??
+      same[0]
+    );
+  }, [form.data.countryCallingCode, picked, businessCountry]);
 
   const { t } = useTranslation();
   return (
@@ -80,9 +99,10 @@ export function PhoneInput<
                   key={c.name}
                   value={c.name}
                   className="flex items-center gap-2"
-                  onClick={() =>
-                    form.setData("countryCallingCode", c.countryCallingCode)
-                  }
+                  onClick={() => {
+                    setPicked(c.name);
+                    form.setData("countryCallingCode", c.countryCallingCode);
+                  }}
                   placeholder={undefined}
                   onPointerEnterCapture={undefined}
                   onPointerLeaveCapture={undefined}
