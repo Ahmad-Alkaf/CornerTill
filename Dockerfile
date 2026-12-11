@@ -18,7 +18,7 @@
 # DB_*, MAIL_*, ...). No value is needed at build time.
 
 # ---------- php-base ----------
-FROM php:8.2-fpm-alpine AS php-base
+FROM php:8.4-fpm-alpine AS php-base
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions bcmath exif gd intl pcntl pdo_mysql zip \
     && apk add --no-cache nginx supervisor

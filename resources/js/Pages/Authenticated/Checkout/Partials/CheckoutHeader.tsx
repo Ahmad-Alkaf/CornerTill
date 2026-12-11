@@ -36,7 +36,10 @@ export default function CheckoutHeader({
       let query = {};
       for (const k of truthyKeys) query[k] = filter[k];
 
-      router.get(route(route().current() ?? ""), query as any, {
+      // The path of this page: `/bill/create` or `/bill/{bill}/edit`. Ziggy's
+      // `route(route().current())` has no `bill` parameter on the edit page
+      // and throws, which stopped the page at the first character.
+      router.get(window.location.pathname, query as any, {
         replace: true,
         preserveState: true,
         preserveScroll: true,
