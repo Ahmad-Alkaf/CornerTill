@@ -56,7 +56,7 @@ Open http://localhost:8080 and log in as `ali@example.com` with the password `pa
 
 - To make your own store, click "Register". There is no mail server: the email verification link is in `docker compose logs app`.
 - Stop: `docker compose down`. Delete all data: `docker compose down -v`.
-- `docker-compose.yml` is for a trial on your computer only (fixed database passwords, no HTTPS). For a server, see [Deploy on Coolify](#deploy-on-coolify). The license permits noncommercial use only: read [License](#license).
+- `docker-compose.yml` is for a trial on your computer only (fixed database passwords, no HTTPS). For a server, see [Deploy on Coolify](#deploy-on-coolify). For the license terms, read [License](#license).
 
 # Contributing
 
@@ -193,4 +193,6 @@ curl -i http://localhost:8080/api/health
 
 # License
 
-The source is public under [PolyForm Noncommercial 1.0.0](LICENSE). See the license for permitted uses and conditions.
+Copyright (C) KafLabs (https://kaflabs.com). CornerTill is open source under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). If you change it and run it as a network service, you must offer the changed source to its users. See the license for the conditions.
+
+Third-party images keep their own licenses, and the AGPL does not cover them: `public/assets/screen-tv-mockup/index.png` is by Freepik (see `License free.txt` in that folder).
