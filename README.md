@@ -193,4 +193,6 @@ curl -i http://localhost:8080/api/health
 
 # License
 
-CornerTill is open source under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). If you change it and run it as a network service, you must offer the changed source to its users. See the license for the conditions.
+Copyright (C) KafLabs (https://kaflabs.com). CornerTill is open source under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). If you change it and run it as a network service, you must offer the changed source to its users. See the license for the conditions.
+
+Third-party images keep their own licenses, and the AGPL does not cover them: `public/assets/screen-tv-mockup/index.png` is by Freepik (see `License free.txt` in that folder).
