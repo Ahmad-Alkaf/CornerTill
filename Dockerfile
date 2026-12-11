@@ -18,7 +18,7 @@
 # DB_*, MAIL_*, ...). No value is needed at build time.
 
 # ---------- php-base ----------
-FROM php:8.2-fpm-alpine AS php-base
+FROM php:8.4-fpm-alpine AS php-base
 COPY --from=mlocati/php-extension-installer:2 /usr/bin/install-php-extensions /usr/local/bin/
 RUN install-php-extensions bcmath exif gd intl pcntl pdo_mysql zip \
     && apk add --no-cache nginx supervisor
@@ -39,6 +39,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json vite.config.js postcss.config.js tailwind.config.js ./
 COPY resources ./resources
+# resources/js/i18n.ts bundles the English translation file.
+COPY public/locales/en/translation.json ./public/locales/en/translation.json
 # `npm run build` = tsc && vite build. Output: public/build.
 RUN npm run build
 
