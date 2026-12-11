@@ -33,6 +33,11 @@ function applyLanguageToHtml(lng: string) {
   document.documentElement.dir = i18n.dir(lang);
 }
 i18n.on("languageChanged", applyLanguageToHtml);
-if (i18n.resolvedLanguage) applyLanguageToHtml(i18n.resolvedLanguage);
+// English is in the bundle, so init can finish before this line (the event
+// above came too early). While another language still loads, resolvedLanguage
+// is the English fallback: keep the server's lang and dir until the
+// languageChanged event.
+if (i18n.isInitialized && i18n.resolvedLanguage)
+  applyLanguageToHtml(i18n.resolvedLanguage);
 
 export default i18n;
