@@ -53,7 +53,7 @@ function languageRegions(languages: readonly string[]): string[] {
  * The country, currency, and phone code of a new business, from the browser: the time zone
  * first (a shop in Pakistan often has an en-US browser), then the browser languages,
  * then the United States. The owner changes them in the business settings.
- * Some countries are not in the list yet (for example Austria and Israel): see EMPTY.
+ * Some territories are not in the list (for example Antarctica and Western Sahara): see EMPTY.
  */
 export default function businessDefaults(
   timeZone: string | undefined = browserTimeZone(),
@@ -62,7 +62,7 @@ export default function businessDefaults(
     : [navigator.language],
 ): BusinessDefaults {
   const timeZoneCode = timeZoneCountry(timeZone);
-  // The time zone names a country that the list does not have (for example Austria):
+  // The time zone names a country that the list does not have (for example Antarctica):
   // no guess, because the next signals would give an unrelated country.
   if (timeZoneCode && !countryByCode(timeZoneCode)) return EMPTY;
   const codes = [timeZoneCode, ...languageRegions(languages), "US"];
