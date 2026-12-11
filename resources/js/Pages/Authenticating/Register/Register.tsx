@@ -52,7 +52,12 @@ export default function Register({
 
   const defaults = useRef<Promise<Partial<BusinessDefaults>> | null>(null);
   useEffect(() => {
-    defaults.current ??= loadBusinessDefaults();
+    // Start the download 1 s after the form is visible, so that it is not
+    // part of the page load (LCP). A submit before that time loads it.
+    const timeout = window.setTimeout(() => {
+      defaults.current ??= loadBusinessDefaults();
+    }, 1000);
+    return () => clearTimeout(timeout);
   }, []);
 
   const submit: FormEventHandler = async (e) => {

@@ -2,12 +2,18 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import Backend from "i18next-http-backend";
 import LanguageDetector from "i18next-browser-languagedetector";
+import en from "../../public/locales/en/translation.json";
 
 i18n
   .use(Backend)
   .use(initReactI18next)
   .use(LanguageDetector)
   .init({
+    // English is in the bundle (the English text is the key, so the file is
+    // almost empty): an English page renders without a wait for a request
+    // (LCP). Arabic still loads from /locales/ar/translation.json.
+    resources: { en: { translation: en } },
+    partialBundledLanguages: true,
     // English unless the browser asks for Arabic (or the user picked a language before).
     fallbackLng: "en",
     supportedLngs: ["en", "ar"],
