@@ -16,20 +16,20 @@ export default function OpenSourceSection() {
               <FaCodeBranch className="text-xl"/>
             </div>
             <h3 className="mb-2 text-3xl font-semibold leading-normal text-white">
-              { t( "Public Source" ) }
+              { t( "Open Source" ) }
             </h3>
             <p className="mb-4 mt-4 text-lg font-light leading-relaxed text-blue-gray-300">
-              { t( "We value transparency and openness, and that is why our system is Public Source. You can access its code below and see how it's working.  You can also report issues, request features, or contribute to our system." ) }
+              { t( "We value transparency and openness, and that is why our system is open source. You can access its code below and see how it's working.  You can also report issues, request features, or contribute to our system." ) }
             </p>
             <p className="mb-4 mt-0 text-lg font-light leading-relaxed text-blue-gray-300">
-              { t( "The source code is free to use for noncommercial purposes under the terms of" ) }
+              { t( "The source code is licensed under the" ) }
               {" "}
               <a
                 target="_blank"
-                href="https://polyformproject.org/licenses/noncommercial/1.0.0"
+                href="https://www.gnu.org/licenses/agpl-3.0.html"
                 className="text-blue-gray-400 hover:underline"
               >
-                PolyForm Noncommercial 1.0.0.
+                GNU Affero General Public License v3.0.
               </a>
               {" "}
               { t( "If you like our system, please give us a star on GitHub." ) }
