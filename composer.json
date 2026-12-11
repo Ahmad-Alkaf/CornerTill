@@ -3,7 +3,7 @@
     "type": "project",
     "description": "CornerTill: a simple point of sale (POS) web app for small shops.",
     "keywords": ["laravel", "framework"],
-    "license": "PolyForm-Noncommercial-1.0.0",
+    "license": "AGPL-3.0-only",
     "require": {
         "php": "^8.2",
         "guzzlehttp/guzzle": "^7.2",
