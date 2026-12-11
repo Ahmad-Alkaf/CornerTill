@@ -39,6 +39,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json vite.config.js postcss.config.js tailwind.config.js ./
 COPY resources ./resources
+# resources/js/i18n.ts bundles the English translation file.
+COPY public/locales/en/translation.json ./public/locales/en/translation.json
 # `npm run build` = tsc && vite build. Output: public/build.
 RUN npm run build
 

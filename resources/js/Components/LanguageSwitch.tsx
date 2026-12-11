@@ -17,6 +17,10 @@ export default function LanguageSwitch({ className = "" }: { className?: string 
       title={isArabic ? "English" : "العربية"}
       aria-label={isArabic ? "Switch to English" : "التبديل إلى العربية"}
       data-testid="language-switch"
+      // On an English page the label is the only Arabic text: the system font
+      // shows it, so the page does not download an Arabic web font (46 KB)
+      // for 4 letters.
+      style={isArabic ? undefined : { fontFamily: "system-ui, sans-serif" }}
       className={
         "rounded-md border border-gray-300 px-2 py-1 text-sm font-medium text-gray-600 transition hover:border-primary-800 hover:text-primary-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 " +
         className
