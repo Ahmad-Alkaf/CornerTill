@@ -28,16 +28,16 @@ export function PhoneInput<
   );
 
   // No code yet (a business without a country): the button shows only "+", not the
-  // first country of the list.
-  const country = useMemo(
-    () =>
-      form.data.countryCallingCode
-        ? countries.find(
-            (c) => c.countryCallingCode === form.data.countryCallingCode,
-          )
-        : undefined,
-    [form.data.countryCallingCode],
-  );
+  // first country of the list. Some codes are shared (+1, +7, +44, +262, +590, +599):
+  // the country of the business first, so a shop in the United Kingdom does not see
+  // the flag of Guernsey.
+  const businessCountry = (form.data as { country?: string | null }).country;
+  const country = useMemo(() => {
+    const code = form.data.countryCallingCode;
+    if (!code) return undefined;
+    const same = countries.filter((c) => c.countryCallingCode === code);
+    return same.find((c) => c.name === businessCountry) ?? same[0];
+  }, [form.data.countryCallingCode, businessCountry]);
 
   const { t } = useTranslation();
   return (
