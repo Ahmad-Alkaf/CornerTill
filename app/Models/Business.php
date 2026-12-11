@@ -70,7 +70,7 @@ class Business extends Model
     /**
      * @param $subscribedTo is 'basic'|'enhanced'|'advanced'
      */
-    public function progress(string $subscribedTo = null): null|array
+    public function progress(?string $subscribedTo = null): null|array
     {
         // Free beta: the beta limits apply to every business, whatever plan is asked for.
         if (!config('features.payments_enabled'))
@@ -135,7 +135,7 @@ class Business extends Model
     /**
      * Get progress status, or abort with 403 and (you have to subscribe) message
      */
-    public function progressOrFail(string $subscribedTo = null): array
+    public function progressOrFail(?string $subscribedTo = null): array
     {
         if (($p = $this->progress($subscribedTo)) != null) {
             return $p;

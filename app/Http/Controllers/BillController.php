@@ -78,7 +78,7 @@ class BillController extends Controller
         return $this->checkoutPage($request);
     }
 
-    private function checkoutPage(Request $request, Bill $bill = null)
+    private function checkoutPage(Request $request, ?Bill $bill = null)
     {
 
         $products = $request->user()->business->products()->latest()
@@ -111,8 +111,8 @@ class BillController extends Controller
         $business = $user->business;
 
         $oldBill = null;
-        if ($request->get('id')) {
-            $oldBill = Bill::with('bill_details')->findOrFail($request->get('id'));
+        if ($request->input('id')) {
+            $oldBill = Bill::with('bill_details')->findOrFail($request->input('id'));
             Gate::authorize('update', $oldBill);
         } else Gate::authorize('store', Bill::class);
 
