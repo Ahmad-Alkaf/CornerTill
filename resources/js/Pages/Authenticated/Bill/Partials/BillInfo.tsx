@@ -158,7 +158,12 @@ export default function BillInfo({ bill }: { bill: IBill }) {
           </section>
 
           <section className="flex justify-center">
-            <QRCode value={location.href} size={150} />
+            {/* Without the query string: the receipt printed after a sale has
+                `?print=true`, and the scan must not open the print dialog. */}
+            <QRCode
+              value={window.location.origin + window.location.pathname}
+              size={150}
+            />
           </section>
           <p className="text-center text-xl font-semibold">{t("Thank you")}</p>
           <footer>
