@@ -256,7 +256,7 @@ Honduras
 Euro
 Finland
 Jordanian dinar
-Israeli new shekel
+New shekel
 Egyptian pound
 Palestine
 Euro
@@ -745,7 +745,7 @@ const COUNTRIES: Country[] = [
   {
     name: "Palestine",
     currencies: [
-      { name: "Israeli new shekel", symbol: "₪" },
+      { name: "New shekel", symbol: "₪" },
       { name: "Egyptian pound", symbol: "E£" },
       { name: "Jordanian dinar", symbol: "JD" },
     ],
@@ -753,6 +753,14 @@ const COUNTRIES: Country[] = [
     flag: "ps",
     emoji: "",
     countryCallingCode: "+970",
+  },
+  {
+    name: "Occupied Palestine",
+    currencies: [{ name: "New shekel", symbol: "₪" }],
+    languages: ["Arabic"],
+    flag: "ps",
+    emoji: "🇵🇸",
+    countryCallingCode: "+972",
   },
   {
     name: "Finland",
@@ -1982,14 +1990,6 @@ const COUNTRIES: Country[] = [
     flag: "gy",
     emoji: "🇬🇾",
     countryCallingCode: "+592",
-  },
-  {
-    name: "Israel",
-    currencies: [{ name: "Israeli new shekel", symbol: "₪" }],
-    languages: ["Hebrew", "Arabic"],
-    flag: "il",
-    emoji: "🇮🇱",
-    countryCallingCode: "+972",
   },
   {
     name: "Kiribati",

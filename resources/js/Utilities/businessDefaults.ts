@@ -12,13 +12,19 @@ export type BusinessDefaults = {
 /** No country: the owner selects it in the business settings (the server defaults). */
 const EMPTY: BusinessDefaults = { country: "", currency: "$", countryCallingCode: "" };
 
+/** Codes that give a list entry by its name, not by its flag (IL: the +972 entry). */
+const COUNTRY_OF_CODE: Record<string, string> = { IL: "Occupied Palestine" };
+
 /** A country that the business settings can select: it has a currency with a symbol. */
 function countryByCode(code: string | undefined): Country | undefined {
   if (!code) return undefined;
+  const name = COUNTRY_OF_CODE[code.toUpperCase()];
   const flag = code.toLowerCase();
   return COUNTRIES.find(
     (c) =>
-      c.flag === flag && c.currencies?.[0]?.name && c.currencies?.[0]?.symbol,
+      (name ? c.name === name : c.flag === flag) &&
+      c.currencies?.[0]?.name &&
+      c.currencies?.[0]?.symbol,
   );
 }
 
