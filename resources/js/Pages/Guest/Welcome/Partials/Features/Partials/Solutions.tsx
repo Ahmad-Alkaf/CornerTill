@@ -39,7 +39,7 @@ export default function Solutions() {
       <span>{t("Whatever is your use case,{{nbsp}}", { nbsp: "\u00A0" })}</span>
       <div className="block md:inline ">
         <div className="-ms-10 inline md:ms-0">
-          <AppName />
+          <AppName />{" "}
           {t("is built for")}
           &nbsp;
           <span className="text-secondary-600 md:hidden">
