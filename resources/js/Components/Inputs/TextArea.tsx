@@ -2,6 +2,7 @@ import { Textarea, TextareaProps } from "@material-tailwind/react";
 import { HTMLAttributes, ReactNode } from "react";
 import ErrorMessage from "./ErrorMessage";
 import HintMessage from "./HintMessage";
+import labelContrast from "./labelContrast";
 import { useTranslation } from "react-i18next";
 
 export default function TextArea({
@@ -57,6 +58,15 @@ export default function TextArea({
         disabled={disabled}
         required={disabled === true ? false : required} //remove the red star of required when disabled.
         {...props}
+        labelProps={{
+          ...props.labelProps,
+          className: `${labelContrast({
+            variant,
+            color,
+            error,
+            success: props.success,
+          })} ${props.labelProps?.className ?? ""}`,
+        }}
       />
       <ErrorMessage
         message={typeof errorMsg === "string" ? t(errorMsg) : errorMsg}
