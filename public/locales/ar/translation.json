@@ -895,5 +895,8 @@
     "British Virgin Islands":"جزر فيرجن البريطانية",
     "United States Virgin Islands":"جزر فيرجن الأمريكية",
     "Wallis and Futuna":"جزر والس وفوتونا",
-    "Mayotte":"مايوت"
+    "Mayotte":"مايوت",
+    "CornerTill inventory page with the products, their prices, and their stock": "صفحة المخزون في كورنر تِل مع المنتجات وأسعارها ومخزونها",
+    "CornerTill checkout page with four products in the cart and the total": "صفحة الدفع في كورنر تِل مع أربعة منتجات في السلة والمجموع",
+    "CornerTill dashboard with the sales, the bills, and the charts": "لوحة التحكم في كورنر تِل مع المبيعات والفواتير والرسوم البيانية"
 }
