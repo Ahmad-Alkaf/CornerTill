@@ -29,7 +29,7 @@ export default function OpenSourceSection() {
                 href="https://www.gnu.org/licenses/agpl-3.0.html"
                 className="text-blue-gray-400 hover:underline"
               >
-                GNU Affero General Public License v3.0.
+                <bdi>GNU Affero General Public License v3.0.</bdi>
               </a>
               {" "}
               { t( "If you like our system, please give us a star on GitHub." ) }
