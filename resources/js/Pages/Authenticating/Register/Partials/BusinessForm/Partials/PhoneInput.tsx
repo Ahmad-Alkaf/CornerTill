@@ -8,6 +8,7 @@ import {
   Button,
 } from "@material-tailwind/react";
 import COUNTRIES from "./COUNTRIES";
+import labelContrast from "@/Components/Inputs/labelContrast";
 import { IBusiness, ICreateBusiness } from "@/types";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
 import { useMemo, useState } from "react";
@@ -129,6 +130,13 @@ export function PhoneInput<
           className="remove-arrow w-full ltr:rounded-l-none rtl:rounded-r-none ltr:focus:rounded-l-none rtl:focus:rounded-r-none focus:ring-0"
           value={form.data.phone ?? ""}
           error={!!form.errors.phone && !form.isDirty("phone")}
+          labelProps={{
+            className: labelContrast({
+              variant: "outlined",
+              color: "teal",
+              error: !!form.errors.phone && !form.isDirty("phone"),
+            }),
+          }}
           onChange={(v) => form.setData("phone", v.target.value)}
           disabled={form.processing}
           required={false}
