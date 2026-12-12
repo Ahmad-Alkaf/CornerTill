@@ -118,9 +118,11 @@ class ScreenshotDemoSeeder extends Seeder
         // Older bills fill each month up to its monthly total. They stay before the
         // previous week, so the weekly and daily numbers do not change. When the current
         // month started after that (about days 7 to 14 of the month), its fill goes in the day
-        // between the two weekly windows, which no dashboard card counts. In the first
-        // days of a month the current month gets no fill.
-        $gapStart = $now->copy()->subDays(7)->addHours(1);
+        // between the two weekly windows, which no dashboard card counts. It uses the last
+        // 2 hours of that day: the windows move forward with the clock, so these bills stay
+        // out of both windows for about 20 hours. In the first days of a month the current
+        // month gets no fill.
+        $gapStart = $now->copy()->subDays(6)->subHours(3);
         $gapEnd = $now->copy()->subDays(6)->subHours(1);
         $monthTotals = $this->monthTotalsSoFar();
         foreach (self::MONTHLY_SALES as $m => $target) {
