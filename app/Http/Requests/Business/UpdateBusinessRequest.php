@@ -24,11 +24,11 @@ class UpdateBusinessRequest extends FormRequest
     public function rules(): array
     {
         return [
+            // Not unique: shops in different places can have the same name.
             'name' => [
                 'string',
                 'max:50',
                 'min:3',
-                Rule::unique(Business::class)->ignore($this->user()->business_id),
             ],
             'logoFile' => 'nullable|image|mimes:jpeg,jpg,png,apng,bmp,webp,gif|max:2048',
             //max file 2 MB

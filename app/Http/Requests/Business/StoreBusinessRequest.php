@@ -24,7 +24,8 @@ class StoreBusinessRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => 'required|string|max:50|min:3|unique:' . Business::class,
+            // Not unique: shops in different places can have the same name.
+            'name' => 'required|string|max:50|min:3',
             'logoFile' => 'nullable|image|mimes:jpeg,jpg,png,apng,bmp,webp,gif|max:2048',//max file 2 MB
             // The sign-up form sends only the name, and the country, currency, and phone
             // code from the browser. RegisterController gives the defaults of the others.
