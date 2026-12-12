@@ -37,7 +37,7 @@ class ScreenshotDemoSeederTest extends TestCase
      * current month started inside them.
      */
     #[DataProvider('seedTimes')]
-    public function test_the_weekly_numbers_do_not_depend_on_the_day_of_the_month(string $at): void
+    public function test_the_weekly_numbers_do_not_depend_on_the_day_of_the_month(string $at, bool $fullMonth): void
     {
         Storage::fake('products-images');
         $this->travelTo(Carbon::parse($at));
@@ -47,14 +47,23 @@ class ScreenshotDemoSeederTest extends TestCase
         // The windows of DashboardController.
         $this->assertSame(68, DB::table('bills')->whereBetween('created_at', [now()->subWeek()->addDay(), now()])->count());
         $this->assertSame(63, DB::table('bills')->whereBetween('created_at', [now()->subWeeks(2)->addDay(), now()->subWeek()])->count());
+
+        // The monthly chart: the current month has its planned total (200000), except in its first days.
+        if ($fullMonth) {
+            $monthSales = (float) DB::table('bills')->join('bill_details', 'bills.id', '=', 'bill_details.bill_id')
+                ->whereBetween('bills.created_at', [now()->startOfMonth(), now()])
+                ->sum(DB::raw('bill_details.price * bill_details.quantity * (1 + bills.taxPercent)'));
+            $this->assertEqualsWithDelta(200000, $monthSales, 1000);
+        }
     }
 
     public static function seedTimes(): array
     {
         return [
-            'day 3 of the month' => ['2026-12-03 12:00:00'],
-            'day 12 of the month' => ['2026-12-12 12:00:00'],
-            'day 25 of the month' => ['2026-12-25 12:00:00'],
+            'day 3 of the month' => ['2026-12-03 12:00:00', false],
+            'day 10 of the month' => ['2026-12-10 12:00:00', true],
+            'day 12 of the month' => ['2026-12-12 12:00:00', true],
+            'day 25 of the month' => ['2026-12-25 12:00:00', true],
         ];
     }
 }

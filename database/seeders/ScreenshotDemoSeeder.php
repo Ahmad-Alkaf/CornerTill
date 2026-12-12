@@ -116,14 +116,22 @@ class ScreenshotDemoSeeder extends Seeder
         }
 
         // Older bills fill each month up to its monthly total. They stay before the
-        // previous week, so the weekly and daily numbers do not change. Early in a
-        // month, the current month has no room before that window and gets no fill.
+        // previous week, so the weekly and daily numbers do not change. When the current
+        // month started after that (about days 7 to 14 of the month), its fill goes in the day
+        // between the two weekly windows, which no dashboard card counts. In the first
+        // days of a month the current month gets no fill.
+        $gapStart = $now->copy()->subDays(7)->addHours(1);
+        $gapEnd = $now->copy()->subDays(6)->subHours(1);
         $monthTotals = $this->monthTotalsSoFar();
         foreach (self::MONTHLY_SALES as $m => $target) {
             $monthStart = $now->copy()->startOfMonth()->subMonths(11 - $m);
             $from = $monthStart->copy();
             $to = $monthStart->copy()->endOfMonth();
             if ($to->greaterThan($lastWeekStart)) $to = $lastWeekStart->copy()->subHours(1);
+            if ($m === 11 && $to->lessThanOrEqualTo($from)) {
+                $from = $gapStart->copy()->max($monthStart);
+                $to = $gapEnd->copy();
+            }
             $left = $target - ($monthTotals[$monthStart->format('Y-m')] ?? 0);
             if ($left <= 0 || $to->lessThanOrEqualTo($from)) continue;
             $count = max(1, (int) round($left / 750));
