@@ -10,16 +10,16 @@ export default function RightSide({
   className = "",
   billOperations,
   onBack,
-  missedBarcode,
+  missedBarcodes,
 }: {
   className?: string;
   billOperations: BillOperations;
   /** Phone widths: back from the cart to the products. */
   onBack: () => void;
-  /** Phone widths: a barcode scanned in the cart that added no product. */
-  missedBarcode: string | null;
+  /** Phone widths: codes scanned in the cart that added no product. */
+  missedBarcodes: string[];
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [scrolled, setScrolled] = useState<number>(0);
 
   /**The scrolled useState and useEffect is because `sticky` RightSide has height of screen hight
@@ -55,10 +55,15 @@ export default function RightSide({
           <FaArrowLeft className="rtl:rotate-180" aria-hidden="true" />
           {t("Back to products")}
         </button>
-        {missedBarcode && (
+        {missedBarcodes.length > 0 && (
           <p role="alert" className="px-2 pb-1 text-sm text-danger-700">
             {t("Not added: no product or more than one product has the barcode")}{" "}
-            <bdi>{missedBarcode}</bdi>
+            {missedBarcodes.map((code, i) => (
+              <span key={code}>
+                {i > 0 && (i18n.dir() === "rtl" ? "، " : ", ")}
+                <bdi>{code}</bdi>
+              </span>
+            ))}
           </p>
         )}
       </div>
