@@ -5,6 +5,7 @@ import {
 import { HTMLAttributes, ReactNode, forwardRef } from "react";
 import ErrorMessage from "./ErrorMessage";
 import HintMessage from "./HintMessage";
+import labelContrast from "./labelContrast";
 import { useTranslation } from "react-i18next";
 export type InputProps = MaterialInputProps & {
   label: string;
@@ -56,15 +57,12 @@ export default forwardRef<HTMLInputElement, InputProps>(function Input(
   }
 
   const { t } = useTranslation();
-  // WCAG AA label contrast (4.5:1 on white): the Material Tailwind label of an
-  // outlined teal input is blue-gray-400/500 (3.35:1, 4.37:1), and teal-500
-  // when focused (3.67:1, 11 px). Material Tailwind joins labelProps.className
-  // with classnames (no tailwind-merge); the darker shade is later in the CSS,
-  // so it wins. Not for error or success: they keep their own label color.
-  const labelContrast =
-    variant === "outlined" && color === "teal" && !error && !props.success
-      ? "text-blue-gray-600 peer-placeholder-shown:text-blue-gray-600 peer-focus:text-teal-700"
-      : "";
+  const labelClass = labelContrast({
+    variant,
+    color,
+    error,
+    success: props.success,
+  });
   return (
     <div>
       <MaterialInput
@@ -73,7 +71,7 @@ export default forwardRef<HTMLInputElement, InputProps>(function Input(
         {...props}
         labelProps={{
           ...props.labelProps,
-          className: `${labelContrast} ${props.labelProps?.className ?? ""}`,
+          className: `${labelClass} ${props.labelProps?.className ?? ""}`,
         }}
         id={id}
         name={name}

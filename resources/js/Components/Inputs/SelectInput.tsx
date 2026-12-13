@@ -1,6 +1,7 @@
 import { Select, SelectProps } from "@material-tailwind/react";
 import { HTMLAttributes } from "react";
 import ErrorMessage from "./ErrorMessage";
+import labelContrast from "./labelContrast";
 import { useTranslation } from "react-i18next";
 
 export default function SelectInput({
@@ -50,6 +51,16 @@ export default function SelectInput({
         size={size}
         error={error}
         {...props}
+        labelProps={{
+          ...props.labelProps,
+          className: `${labelContrast({
+            variant,
+            color: props.color,
+            error,
+            success: props.success,
+            select: true,
+          })} ${props.labelProps?.className ?? ""}`,
+        }}
       >
         {children}
       </Select>
