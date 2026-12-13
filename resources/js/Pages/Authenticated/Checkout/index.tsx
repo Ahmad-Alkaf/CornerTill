@@ -12,8 +12,10 @@ import Items from "./Partials/Items";
 import RightSide from "./Partials/RightSide";
 import { ResizableBox } from "react-resizable";
 import CheckoutHeader from "./Partials/CheckoutHeader";
+import PhoneCartBar from "./Partials/PhoneCartBar";
 import useBetterForm, { UseBetterForm } from "@/Utilities/useBetterForm";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
 
@@ -206,6 +208,16 @@ export default function Checkout({
     pendingScans,
   };
 
+  // Phone widths (below `md`) show one view at a time: the products first, with
+  // the cart as a bar at the bottom, or the cart. Desktop shows both side by side.
+  const [cartOpen, setCartOpen] = useState(false);
+  const productsScrollY = useRef(0);
+  function showCart(open: boolean) {
+    if (open) productsScrollY.current = window.scrollY;
+    flushSync(() => setCartOpen(open));
+    window.scrollTo(0, open ? 0 : productsScrollY.current);
+  }
+
   const { t, i18n } = useTranslation();
   // The cart panel is at the end side: its resize handle is on the side
   // that faces the products (west in LTR, east in RTL).
@@ -228,7 +240,7 @@ export default function Checkout({
             Infinity,
           ]}
           height={Infinity}
-          className="top-0 flex  h-screen max-w-full md:sticky md:w-0"
+          className={`top-0 h-screen max-w-full md:sticky md:flex md:w-0 ${cartOpen ? "flex" : "hidden"}`}
           onResizeStop={(e, { size }) =>
             localStorage.setItem("resizable-width", size.width + "")
           }
@@ -239,10 +251,14 @@ export default function Checkout({
             <RightSide
               billOperations={billOperations}
               className="ms-0 min-w-full"
+              onBack={() => showCart(false)}
             />
           </div>
         </ResizableBox>
-        <div className="w-full grow md:w-0">
+        {/* The bottom padding keeps the last products above the phone cart bar. */}
+        <div
+          className={`w-full grow md:block md:w-0 md:pb-0 ${cartOpen ? "hidden" : "pb-[60px]"}`}
+        >
           <CheckoutHeader
             productItemSize={productItemSize}
             setProductItemSize={(px: number) => setProductItemSize(px)}
@@ -256,6 +272,9 @@ export default function Checkout({
           />
         </div>
       </div>
+      {!cartOpen && (
+        <PhoneCartBar bill={form.data} onOpen={() => showCart(true)} />
+      )}
     </AuthenticatedLayout>
   );
 }
