@@ -10,11 +10,14 @@ export default function RightSide({
   className = "",
   billOperations,
   onBack,
+  missedBarcode,
 }: {
   className?: string;
   billOperations: BillOperations;
   /** Phone widths: back from the cart to the products. */
   onBack: () => void;
+  /** Phone widths: a barcode scanned in the cart that added no product. */
+  missedBarcode: string | null;
 }) {
   const { t } = useTranslation();
   const [scrolled, setScrolled] = useState<number>(0);
@@ -52,6 +55,12 @@ export default function RightSide({
           <FaArrowLeft className="rtl:rotate-180" aria-hidden="true" />
           {t("Back to products")}
         </button>
+        {missedBarcode && (
+          <p role="alert" className="px-2 pb-1 text-sm text-danger-700">
+            {t("Not added: no product or more than one product has the barcode")}{" "}
+            <bdi>{missedBarcode}</bdi>
+          </p>
+        )}
       </div>
       <TotalInfo bill={billOperations.form.data} />
       <CartInfo billOperations={billOperations} />

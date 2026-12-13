@@ -42,6 +42,8 @@ export default function Checkout({
 }>) {
   const beepAudio = new Audio("/assets/Audio/beep-29.mp3");
   const [pendingScans, setPendingScans] = useState(0);
+  /** A barcode was scanned (or typed with Enter) on this page. */
+  const scanned = useRef(false);
   //size in px
   const [productItemSize, setProductItemSize] = useState<number>(
     JSON.parse(localStorage.getItem("productItemSize") ?? "192"),
@@ -172,6 +174,7 @@ export default function Checkout({
   /** The product comes from the server: a scanner sends Enter right after the
    * digits, before the filtered product list arrives. */
   async function addByBarcode(barcode: string, search: string): Promise<boolean> {
+    scanned.current = true;
     setPendingScans((n) => n + 1);
     try {
       // The timeout lets Submit come back after a lost connection.
@@ -215,18 +218,56 @@ export default function Checkout({
   const [cartOpen, setCartOpen] = useState(false);
   const productsScrollY = useRef(0);
   // A barcode scanner types into the focused barcode field. The field is hidden
-  // while the cart is open, so it gets the focus back after the cart.
+  // while the cart is open, so it gets the focus back after the cart, but only
+  // after a scan: on a touch phone without a scanner, focus() opens the keyboard.
   const barcodeHadFocus = useRef(false);
+  // A scan in the cart view that added no product (no product or more than one).
+  const [missedBarcode, setMissedBarcode] = useState<string | null>(null);
   function showCart(open: boolean) {
     if (open) {
       productsScrollY.current = window.scrollY;
-      barcodeHadFocus.current = document.activeElement?.id === "barcode";
+      barcodeHadFocus.current =
+        scanned.current && document.activeElement?.id === "barcode";
     }
+    setMissedBarcode(null);
     flushSync(() => setCartOpen(open));
     window.scrollTo(0, open ? 0 : productsScrollY.current);
     if (!open && barcodeHadFocus.current)
       document.getElementById("barcode")?.focus({ preventScroll: true });
   }
+
+  // While the cart is open on a phone, the barcode field is not on the screen.
+  // A scanner then types the digits and Enter into the page: add that product.
+  useEffect(() => {
+    if (!cartOpen) return;
+    let digits = "";
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      // Typing in a field, or the cash dialog is open.
+      if (
+        target?.closest?.("input, textarea, select") ||
+        document.querySelector('[role="dialog"]')
+      )
+        return;
+      if (/^[0-9]$/.test(e.key)) {
+        digits += e.key;
+        return;
+      }
+      if (e.key === "Enter" && digits !== "") {
+        // Not a click on the focused button.
+        e.preventDefault();
+        const barcode = digits;
+        digits = "";
+        addByBarcode(barcode, "").then((added) =>
+          setMissedBarcode(added ? null : barcode),
+        );
+        return;
+      }
+      if (e.key !== "Shift") digits = "";
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [cartOpen]);
 
   const { t, i18n } = useTranslation();
   // The cart panel is at the end side: its resize handle is on the side
@@ -262,6 +303,7 @@ export default function Checkout({
               billOperations={billOperations}
               className="ms-0 min-w-full"
               onBack={() => showCart(false)}
+              missedBarcode={missedBarcode}
             />
           </div>
         </ResizableBox>
