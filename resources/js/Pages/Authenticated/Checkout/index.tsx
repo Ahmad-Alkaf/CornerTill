@@ -212,10 +212,18 @@ export default function Checkout({
   // the cart as a bar at the bottom, or the cart. Desktop shows both side by side.
   const [cartOpen, setCartOpen] = useState(false);
   const productsScrollY = useRef(0);
+  // A barcode scanner types into the focused barcode field. The field is hidden
+  // while the cart is open, so it gets the focus back after the cart.
+  const barcodeHadFocus = useRef(false);
   function showCart(open: boolean) {
-    if (open) productsScrollY.current = window.scrollY;
+    if (open) {
+      productsScrollY.current = window.scrollY;
+      barcodeHadFocus.current = document.activeElement?.id === "barcode";
+    }
     flushSync(() => setCartOpen(open));
     window.scrollTo(0, open ? 0 : productsScrollY.current);
+    if (!open && barcodeHadFocus.current)
+      document.getElementById("barcode")?.focus({ preventScroll: true });
   }
 
   const { t, i18n } = useTranslation();

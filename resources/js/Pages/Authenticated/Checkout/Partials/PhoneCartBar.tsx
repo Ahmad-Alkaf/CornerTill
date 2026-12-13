@@ -2,6 +2,7 @@ import SecondaryButton from "@/Components/Buttons/SecondaryButton";
 import Num from "@/Utilities/Num";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 import { IBill, ICreateBill } from "@/types";
+import { MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { FaCartShopping } from "react-icons/fa6";
 import { subTotalOf } from "./RightSide/Partials/TotalInfo";
@@ -21,12 +22,15 @@ export default function PhoneCartBar({
   const { t } = useTranslation();
   const taxPercent = useSaleTaxPercent(bill);
   const count = bill.bill_details.reduce((n, d) => n + d.quantity, 0);
+  // A tap on the bar does not take the focus from the barcode field.
+  const keepFocus = (e: MouseEvent) => e.preventDefault();
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-10 flex h-[60px] items-center gap-3 border-t border-gray-300 bg-white px-3 shadow-[0_-2px_6px_rgba(0,0,0,0.08)] md:hidden">
       <button
         type="button"
         onClick={onOpen}
+        onMouseDown={keepFocus}
         className="flex min-w-0 grow items-center gap-4 rounded-md py-2 text-start text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
       >
         <span className="relative ms-1 shrink-0">
@@ -50,6 +54,7 @@ export default function PhoneCartBar({
         className="h-11 shrink-0 px-6"
         disabled={bill.bill_details.length === 0}
         onClick={onOpen}
+        onMouseDown={keepFocus}
       >
         {t((bill as IBill).id === undefined ? "Submit" : "Update")}
       </SecondaryButton>
