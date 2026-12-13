@@ -229,32 +229,52 @@ export default function Checkout({
   // Codes scanned in the cart view that added no product (no product, more than
   // one, or not a number). They show in the cart until "Back to products".
   const [missedBarcodes, setMissedBarcodes] = useState<string[]>([]);
+  // Changes each time the cart opens or closes: a lookup that answers after
+  // "Back to products" does not change the message of a later cart view.
+  const cartSession = useRef(0);
   function showCart(open: boolean) {
+    cartSession.current++;
     if (open) {
       productsScrollY.current = window.scrollY;
       barcodeHadFocus.current = document.activeElement?.id === "barcode";
+      // The products view is hidden now. Some browsers keep the focus in a
+      // hidden field, and then the scans would go into it.
+      if (document.activeElement instanceof HTMLElement)
+        document.activeElement.blur();
     } else setMissedBarcodes([]);
     flushSync(() => setCartOpen(open));
     window.scrollTo(0, open ? 0 : productsScrollY.current);
     if (!open && barcodeHadFocus.current && scanned.current)
       document.getElementById("barcode")?.focus({ preventScroll: true });
   }
-  const addMissed = (code: string) =>
-    setMissedBarcodes((m) => (m.includes(code) ? m : [...m, code]));
 
   // While the cart is open on a phone, the barcode field is not on the screen.
   // A scanner then types the code and Enter into the page: add that product.
   useEffect(() => {
     if (!cartOpen) return;
+    const session = cartSession.current;
+    const addMissed = (missed: string) => {
+      if (cartSession.current === session)
+        setMissedBarcodes((m) => (m.includes(missed) ? m : [...m, missed]));
+    };
     let code = "";
+    let lastKeyAt = 0;
     function onKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
-      // Typing in a field, or the cash dialog is open.
+      // Typing in a field, the cash dialog is open, or a shortcut.
       if (
         target?.closest?.("input, textarea, select") ||
-        document.querySelector('[role="dialog"]')
-      )
+        document.querySelector('[role="dialog"]') ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      ) {
+        code = "";
         return;
+      }
+      // A scanner types a code in a fast burst: a key after a pause starts a new code.
+      if (e.timeStamp - lastKeyAt > 500) code = "";
+      lastKeyAt = e.timeStamp;
       if (e.key.length === 1) {
         code += e.key;
         return;
@@ -272,6 +292,10 @@ export default function Checkout({
         else
           addByBarcode(scannedCode, "").then((added) => {
             if (!added) addMissed(scannedCode);
+            // The same code can fail first (for example no connection) and
+            // then be added.
+            else if (cartSession.current === session)
+              setMissedBarcodes((m) => m.filter((c) => c !== scannedCode));
           });
         return;
       }
@@ -347,8 +371,9 @@ function computedElementWidthById(id: string): number {
   const e = document.getElementById(id);
   if (e == null) return 240; //default: is average width looks in my DevTools.
   const computedStyle = getComputedStyle(e);
-  const width = computedStyle.width; //'###px' Ex: '123px'
-   return parseFloat(width); // '###' Ex: '123'
+  const width = parseFloat(computedStyle.width); //'###px' Ex: '123px'
+  // 'auto' while the products view is hidden (the phone cart view).
+  return Number.isNaN(width) ? 240 : width;
 }
 
 function convertRemToPixels(rem: number): number {
