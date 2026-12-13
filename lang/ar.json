@@ -7,7 +7,7 @@
     "You need to have an active subscription to perform this action!": "تحتاج إلى اشتراك نشط لتنفيذ هذا الإجراء!",
     "You need to have an active subscription to access this page!": "تحتاج إلى اشتراك نشط لفتح هذه الصفحة!",
     "You have to delete all accounts within your business. There are :count accounts remaining.": "يجب أن تحذف كل الحسابات في متجرك أولًا. عدد الحسابات المتبقية: :count.",
-    "This product (:name) is used by :count bills. Please make sure no bill is using this product before deleting.": "المنتج (:name) مستخدم في :count فاتورة. تأكد أن أي فاتورة لا تستخدم هذا المنتج قبل حذفه.",
+    "This product (:name) is used by :count bills. Please make sure no bill is using this product before deleting.": "المنتج (:name) مستخدم في :count فاتورة. تأكد من عدم استخدام أي فاتورة لهذا المنتج قبل حذفه.",
     "This account has created :products products and :bills bills. You cannot delete this account unless you delete all the products and bills that belong to it. We do not recommend permanent deletion.": "أنشأ هذا الحساب :products منتج و :bills فاتورة. لا يمكنك حذف هذا الحساب إلا بعد حذف كل المنتجات والفواتير التابعة له. لا ننصح بالحذف النهائي.",
     "Successfully created. An invitation link sent to :email": "تم الإنشاء بنجاح. أرسلنا رابط دعوة إلى :email",
     "Welcome :name": "مرحبًا :name",
