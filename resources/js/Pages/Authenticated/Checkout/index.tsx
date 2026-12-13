@@ -44,9 +44,13 @@ export default function Checkout({
   const [pendingScans, setPendingScans] = useState(0);
   /** A barcode was scanned (or typed with Enter) on this page. */
   const scanned = useRef(false);
-  //size in px
-  const [productItemSize, setProductItemSize] = useState<number>(
-    JSON.parse(localStorage.getItem("productItemSize") ?? "192"),
+  //size in px. A size that the user selected (OptionsMenu) wins. Else phones
+  //(below `md`, 720 px) get 170 px, so two products fit in each row from 360 px.
+  const [productItemSize, setProductItemSize] = useState<number>(() =>
+    JSON.parse(
+      localStorage.getItem("productItemSize") ??
+        (window.matchMedia("(min-width: 720px)").matches ? "192" : "170"),
+    ),
   );
   //The cart comes back after a reload or Back (one key for a new bill, one per edited bill).
   const form = useBetterForm<ICreateBill | IBill>(

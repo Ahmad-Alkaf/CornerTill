@@ -79,22 +79,18 @@ export default function OptionsMenu({
           >
             {t("Products Size")}
             <Tooltip placement="bottom" content={productItemSize + " px"}>
-              {/* from:175px. to:275px. default:192px. mapping:0-100 to 175-275 */}
+              {/* from:170px. to:275px. default:192px (phones: 170px). mapping:0-100 to 170-275 */}
               <span className="flex cursor-pointer items-center gap-2 p-2">
                 <label htmlFor="item-2" className="">
                   <Slider
                     id="item-2"
-                    defaultValue={productItemSize - 175}
+                    defaultValue={(productItemSize - 170) / 1.05}
                     onChange={(e) => {
-                      localStorage.setItem(
-                        "productItemSize",
-                        JSON.stringify(
-                          Math.round(Number(e.target.value) + 175),
-                        ),
+                      const px = Math.round(
+                        170 + Number(e.target.value) * 1.05,
                       );
-                      setProductItemSize(
-                        Math.round(Number(e.target.value)) + 175,
-                      );
+                      localStorage.setItem("productItemSize", JSON.stringify(px));
+                      setProductItemSize(px);
                     }}
                     placeholder={undefined}
                     onPointerEnterCapture={undefined}
