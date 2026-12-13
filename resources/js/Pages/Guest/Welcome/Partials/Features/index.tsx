@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { FaChartSimple, FaReceipt, FaShop } from "react-icons/fa6";
 import Solutions from "./Partials/Solutions";
 import { useTranslation } from "react-i18next";
+import AppScreenshot from "./Partials/AppScreenshot";
 
 export default function Features() {
   const [tab, setTab] = useState<number>(1);
@@ -155,21 +156,7 @@ export default function Features() {
                     beforeEnter={() => heightFix()}
                     unmount={false}
                   >
-                    <div className="relative inline-flex flex-col">
-                      <img
-                        className="w-[280px]  min-w-[280px] md:w-[500px] md:min-w-[500px]"
-                        src="/assets/screen-tv-mockup/index.png"
-                        alt="Mockup laptop to show pages on screen"
-                        loading="lazy"
-                      />
-                      <img
-                        className="absolute w-[209px] md:w-[372px]"
-                        src="/assets/screenshots/cornertill-inventory.png"
-                        alt="Inventory page with food products"
-                        style={{ top: "5.58%", left: "13.8%" }}
-                        loading="lazy"
-                      />
-                    </div>
+                    <AppScreenshot page="inventory" />
                   </Transition>
                   {/* Item 2   16:9 */}
                   <Transition
@@ -185,21 +172,7 @@ export default function Features() {
                     beforeEnter={() => heightFix()}
                     unmount={false}
                   >
-                    <div className="relative inline-flex flex-col">
-                      <img
-                        className="w-[280px]  min-w-[280px] md:w-[500px] md:min-w-[500px]"
-                        src="/assets/screen-tv-mockup/index.png"
-                        alt="Mockup laptop to show pages on screen"
-                        loading="lazy"
-                      />
-                      <img
-                        className="absolute w-[209px] md:w-[372px]"
-                        src="/assets/screenshots/cornertill-checkout.png"
-                        alt="Inventory page with food products"
-                        style={{ top: "5.58%", left: "13.8%" }}
-                        loading="lazy"
-                      />
-                    </div>
+                    <AppScreenshot page="checkout" />
                   </Transition>
                   {/* Item 3  16:9*/}
                   <Transition
@@ -215,21 +188,7 @@ export default function Features() {
                     beforeEnter={() => heightFix()}
                     unmount={false}
                   >
-                    <div className="relative inline-flex flex-col">
-                      <img
-                        className="w-[280px]  min-w-[280px] md:w-[500px] md:min-w-[500px]"
-                        src="/assets/screen-tv-mockup/index.png"
-                        alt="Mockup laptop to show pages on screen"
-                        loading="lazy"
-                      />
-                      <img
-                        className="absolute w-[209px] md:w-[372px]"
-                        src="/assets/screenshots/cornertill-dashboard.png"
-                        alt="Inventory page with food products"
-                        style={{ top: "5.58%", left: "13.8%" }}
-                        loading="lazy"
-                      />
-                    </div>
+                    <AppScreenshot page="dashboard" />
                   </Transition>
                 </div>
               </div>
