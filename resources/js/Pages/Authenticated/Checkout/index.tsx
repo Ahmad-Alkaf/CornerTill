@@ -12,8 +12,10 @@ import Items from "./Partials/Items";
 import RightSide from "./Partials/RightSide";
 import { ResizableBox } from "react-resizable";
 import CheckoutHeader from "./Partials/CheckoutHeader";
+import PhoneCartBar from "./Partials/PhoneCartBar";
 import useBetterForm, { UseBetterForm } from "@/Utilities/useBetterForm";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
 
@@ -40,9 +42,15 @@ export default function Checkout({
 }>) {
   const beepAudio = new Audio("/assets/Audio/beep-29.mp3");
   const [pendingScans, setPendingScans] = useState(0);
-  //size in px
-  const [productItemSize, setProductItemSize] = useState<number>(
-    JSON.parse(localStorage.getItem("productItemSize") ?? "192"),
+  /** A barcode was scanned (or typed with Enter) on this page. */
+  const scanned = useRef(false);
+  //size in px. A size that the user selected (OptionsMenu) wins. Else phones
+  //(below `md`, 720 px) get 170 px, so two products fit in each row from 360 px.
+  const [productItemSize, setProductItemSize] = useState<number>(() =>
+    JSON.parse(
+      localStorage.getItem("productItemSize") ??
+        (window.matchMedia("(min-width: 720px)").matches ? "192" : "170"),
+    ),
   );
   //The cart comes back after a reload or Back (one key for a new bill, one per edited bill).
   const form = useBetterForm<ICreateBill | IBill>(
@@ -170,6 +178,7 @@ export default function Checkout({
   /** The product comes from the server: a scanner sends Enter right after the
    * digits, before the filtered product list arrives. */
   async function addByBarcode(barcode: string, search: string): Promise<boolean> {
+    scanned.current = true;
     setPendingScans((n) => n + 1);
     try {
       // The timeout lets Submit come back after a lost connection.
@@ -206,6 +215,96 @@ export default function Checkout({
     pendingScans,
   };
 
+  // Phone widths (below `md`) show one view at a time: the products first, with
+  // the cart as a bar at the bottom, or the cart. Desktop shows both side by side.
+  // On phones the cart is as high as the visible screen (`dvh`: without the
+  // browser toolbar), so that its Submit button is not under the toolbar.
+  const [cartOpen, setCartOpen] = useState(false);
+  const productsScrollY = useRef(0);
+  // A barcode scanner types into the focused barcode field. The field is hidden
+  // while the cart is open, so it gets the focus back after the cart when it had
+  // the focus before, but only after a scan on this page: on a touch phone
+  // without a scanner, focus() opens the keyboard.
+  const barcodeHadFocus = useRef(false);
+  // Codes scanned in the cart view that added no product (no product, more than
+  // one, or not a number). They show in the cart until "Back to products".
+  const [missedBarcodes, setMissedBarcodes] = useState<string[]>([]);
+  // Changes each time the cart opens or closes: a lookup that answers after
+  // "Back to products" does not change the message of a later cart view.
+  const cartSession = useRef(0);
+  function showCart(open: boolean) {
+    cartSession.current++;
+    if (open) {
+      productsScrollY.current = window.scrollY;
+      barcodeHadFocus.current = document.activeElement?.id === "barcode";
+      // The products view is hidden now. Some browsers keep the focus in a
+      // hidden field, and then the scans would go into it.
+      if (document.activeElement instanceof HTMLElement)
+        document.activeElement.blur();
+    } else setMissedBarcodes([]);
+    flushSync(() => setCartOpen(open));
+    window.scrollTo(0, open ? 0 : productsScrollY.current);
+    if (!open && barcodeHadFocus.current && scanned.current)
+      document.getElementById("barcode")?.focus({ preventScroll: true });
+  }
+
+  // While the cart is open on a phone, the barcode field is not on the screen.
+  // A scanner then types the code and Enter into the page: add that product.
+  useEffect(() => {
+    if (!cartOpen) return;
+    const session = cartSession.current;
+    const addMissed = (missed: string) => {
+      if (cartSession.current === session)
+        setMissedBarcodes((m) => (m.includes(missed) ? m : [...m, missed]));
+    };
+    let code = "";
+    let lastKeyAt = 0;
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      // Typing in a field, the cash dialog is open, or a shortcut.
+      if (
+        target?.closest?.("input, textarea, select") ||
+        document.querySelector('[role="dialog"]') ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      ) {
+        code = "";
+        return;
+      }
+      // A scanner types a code in a fast burst: a key after a pause starts a new code.
+      if (e.timeStamp - lastKeyAt > 500) code = "";
+      lastKeyAt = e.timeStamp;
+      if (e.key.length === 1) {
+        code += e.key;
+        return;
+      }
+      // A code has at least one digit; Enter alone stays a click on the focused button.
+      if (e.key === "Enter" && /[0-9]/.test(code)) {
+        // Not a click on the focused button.
+        e.preventDefault();
+        const scannedCode = code;
+        code = "";
+        scanned.current = true;
+        // Only numbers, as in the barcode field (a part of the code could
+        // match another product).
+        if (!/^[0-9]+$/.test(scannedCode)) addMissed(scannedCode);
+        else
+          addByBarcode(scannedCode, "").then((added) => {
+            if (!added) addMissed(scannedCode);
+            // The same code can fail first (for example no connection) and
+            // then be added.
+            else if (cartSession.current === session)
+              setMissedBarcodes((m) => m.filter((c) => c !== scannedCode));
+          });
+        return;
+      }
+      if (e.key !== "Shift") code = "";
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [cartOpen]);
+
   const { t, i18n } = useTranslation();
   // The cart panel is at the end side: its resize handle is on the side
   // that faces the products (west in LTR, east in RTL).
@@ -228,7 +327,7 @@ export default function Checkout({
             Infinity,
           ]}
           height={Infinity}
-          className="top-0 flex  h-screen max-w-full md:sticky md:w-0"
+          className={`top-0 h-screen max-w-full supports-[height:100dvh]:h-dvh md:sticky md:flex md:h-screen md:w-0 ${cartOpen ? "flex" : "hidden"}`}
           onResizeStop={(e, { size }) =>
             localStorage.setItem("resizable-width", size.width + "")
           }
@@ -239,10 +338,15 @@ export default function Checkout({
             <RightSide
               billOperations={billOperations}
               className="ms-0 min-w-full"
+              onBack={() => showCart(false)}
+              missedBarcodes={missedBarcodes}
             />
           </div>
         </ResizableBox>
-        <div className="w-full grow md:w-0">
+        {/* The bottom padding keeps the last products above the phone cart bar. */}
+        <div
+          className={`w-full grow md:block md:w-0 md:pb-0 ${cartOpen ? "hidden" : "pb-[60px]"}`}
+        >
           <CheckoutHeader
             productItemSize={productItemSize}
             setProductItemSize={(px: number) => setProductItemSize(px)}
@@ -256,6 +360,9 @@ export default function Checkout({
           />
         </div>
       </div>
+      {!cartOpen && (
+        <PhoneCartBar bill={form.data} onOpen={() => showCart(true)} />
+      )}
     </AuthenticatedLayout>
   );
 }
@@ -264,8 +371,9 @@ function computedElementWidthById(id: string): number {
   const e = document.getElementById(id);
   if (e == null) return 240; //default: is average width looks in my DevTools.
   const computedStyle = getComputedStyle(e);
-  const width = computedStyle.width; //'###px' Ex: '123px'
-   return parseFloat(width); // '###' Ex: '123'
+  const width = parseFloat(computedStyle.width); //'###px' Ex: '123px'
+  // 'auto' while the products view is hidden (the phone cart view).
+  return Number.isNaN(width) ? 240 : width;
 }
 
 function convertRemToPixels(rem: number): number {
