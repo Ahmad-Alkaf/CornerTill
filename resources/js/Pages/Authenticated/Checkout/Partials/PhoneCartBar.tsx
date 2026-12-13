@@ -22,15 +22,16 @@ export default function PhoneCartBar({
   const { t } = useTranslation();
   const taxPercent = useSaleTaxPercent(bill);
   const count = bill.bill_details.reduce((n, d) => n + d.quantity, 0);
-  // A tap on the bar does not take the focus from the barcode field.
-  const keepFocus = (e: MouseEvent) => e.preventDefault();
-
   return (
-    <div className="fixed inset-x-0 bottom-0 z-10 flex h-[60px] items-center gap-3 border-t border-gray-300 bg-white px-3 shadow-[0_-2px_6px_rgba(0,0,0,0.08)] md:hidden">
+    // A tap on the bar (also on a disabled Submit or between the buttons) does
+    // not take the focus from the barcode field.
+    <div
+      onMouseDown={(e: MouseEvent) => e.preventDefault()}
+      className="fixed inset-x-0 bottom-0 z-10 flex h-[60px] items-center gap-3 border-t border-gray-300 bg-white px-3 shadow-[0_-2px_6px_rgba(0,0,0,0.08)] md:hidden"
+    >
       <button
         type="button"
         onClick={onOpen}
-        onMouseDown={keepFocus}
         className="flex min-w-0 grow items-center gap-4 rounded-md py-2 text-start text-gray-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
       >
         <span className="relative ms-1 shrink-0">
@@ -51,10 +52,11 @@ export default function PhoneCartBar({
       <SecondaryButton
         //  Some classes can not be overridden here so we use style attribute
         style={{ fontSize: "1rem", fontWeight: 800 }}
-        className="h-11 shrink-0 px-6"
+        // A disabled button gets no mouse events, but it still takes the focus:
+        // the tap must reach the bar.
+        className="h-11 shrink-0 px-6 disabled:pointer-events-none"
         disabled={bill.bill_details.length === 0}
         onClick={onOpen}
-        onMouseDown={keepFocus}
       >
         {t((bill as IBill).id === undefined ? "Submit" : "Update")}
       </SecondaryButton>

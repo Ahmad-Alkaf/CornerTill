@@ -210,6 +210,8 @@ export default function Checkout({
 
   // Phone widths (below `md`) show one view at a time: the products first, with
   // the cart as a bar at the bottom, or the cart. Desktop shows both side by side.
+  // On phones the cart is as high as the visible screen (`dvh`: without the
+  // browser toolbar), so that its Submit button is not under the toolbar.
   const [cartOpen, setCartOpen] = useState(false);
   const productsScrollY = useRef(0);
   // A barcode scanner types into the focused barcode field. The field is hidden
@@ -248,7 +250,7 @@ export default function Checkout({
             Infinity,
           ]}
           height={Infinity}
-          className={`top-0 h-screen max-w-full md:sticky md:flex md:w-0 ${cartOpen ? "flex" : "hidden"}`}
+          className={`top-0 h-screen max-w-full supports-[height:100dvh]:h-dvh md:sticky md:flex md:h-screen md:w-0 ${cartOpen ? "flex" : "hidden"}`}
           onResizeStop={(e, { size }) =>
             localStorage.setItem("resizable-width", size.width + "")
           }
