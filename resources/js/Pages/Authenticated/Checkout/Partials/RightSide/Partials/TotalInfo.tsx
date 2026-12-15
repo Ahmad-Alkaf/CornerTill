@@ -3,15 +3,20 @@ import { ICreateBill } from "@/types";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 import { useTranslation } from "react-i18next";
 
+/** Total of the cart without taxes. */
+export function subTotalOf(bill: ICreateBill): number {
+  return bill.bill_details.reduce(
+    (sum, t) => (t.product.price ?? 0) * t.quantity + sum,
+    0,
+  );
+}
+
 export default function TotalInfo({ bill }: { bill: ICreateBill }) {
   const taxPercent = useSaleTaxPercent(bill);
 
   /**Total without Taxes */
   function subTotal() {
-    return bill.bill_details.reduce(
-      (sum, t) => (t.product.price ?? 0) * t.quantity + sum,
-      0,
-    );
+    return subTotalOf(bill);
   }
 
   const { t } = useTranslation();
