@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="480" viewBox="0 0 600 480">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
+      <stop offset="0" stop-color="#fcd34d"/>
+      <stop offset="1" stop-color="#f59e0b"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="480" fill="url(#bg)"/>
+  <ellipse cx="300" cy="410" rx="255" ry="17" fill="#b45309" opacity=".25"/>
+
+  <!-- Cloud with a server inside -->
+  <g fill="#0d9488">
+    <circle cx="250" cy="110" r="42"/>
+    <circle cx="305" cy="86" r="58"/>
+    <circle cx="362" cy="112" r="40"/>
+    <rect x="208" y="110" width="196" height="42" rx="21"/>
+  </g>
+  <g fill="#fff">
+    <rect x="270" y="84" width="70" height="15" rx="4"/>
+    <rect x="270" y="104" width="70" height="15" rx="4"/>
+    <rect x="270" y="124" width="70" height="15" rx="4"/>
+  </g>
+  <g fill="#0d9488">
+    <circle cx="280" cy="91.5" r="3"/>
+    <circle cx="280" cy="111.5" r="3"/>
+    <circle cx="280" cy="131.5" r="3"/>
+    <rect x="304" y="89.5" width="28" height="4" rx="2"/>
+    <rect x="304" y="109.5" width="28" height="4" rx="2"/>
+    <rect x="304" y="129.5" width="28" height="4" rx="2"/>
+  </g>
+
+  <!-- Connections -->
+  <g fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 11">
+    <path d="M300 156 V218"/>
+    <path d="M236 152 C200 190 150 205 132 246"/>
+    <path d="M366 152 C410 195 460 215 468 262"/>
+  </g>
+
+  <!-- Tablet: dashboard -->
+  <rect x="62" y="250" width="134" height="160" rx="12" fill="#1f2937"/>
+  <rect x="71" y="260" width="116" height="140" rx="4" fill="#fff"/>
+  <rect x="71" y="260" width="116" height="14" rx="4" fill="#0d9488"/>
+  <rect x="78" y="282" width="48" height="26" rx="3" fill="#ccfbf1"/>
+  <rect x="132" y="282" width="48" height="26" rx="3" fill="#fef3c7"/>
+  <g fill="#14b8a6">
+    <rect x="84" y="360" width="10" height="30" rx="2"/>
+    <rect x="100" y="340" width="10" height="50" rx="2"/>
+    <rect x="116" y="350" width="10" height="40" rx="2"/>
+    <rect x="132" y="325" width="10" height="65" rx="2"/>
+    <rect x="148" y="345" width="10" height="45" rx="2"/>
+    <rect x="164" y="320" width="10" height="70" rx="2"/>
+  </g>
+
+  <!-- Laptop: checkout -->
+  <rect x="196" y="218" width="208" height="140" rx="9" fill="#1f2937"/>
+  <rect x="205" y="227" width="190" height="122" rx="3" fill="#fff"/>
+  <rect x="205" y="227" width="190" height="13" rx="3" fill="#0d9488"/>
+  <g>
+    <rect x="212" y="247" width="36" height="36" rx="4" fill="#fde68a"/>
+    <rect x="253" y="247" width="36" height="36" rx="4" fill="#fecaca"/>
+    <rect x="294" y="247" width="36" height="36" rx="4" fill="#99f6e4"/>
+    <rect x="212" y="288" width="36" height="36" rx="4" fill="#bae6fd"/>
+    <rect x="253" y="288" width="36" height="36" rx="4" fill="#d9f99d"/>
+    <rect x="294" y="288" width="36" height="36" rx="4" fill="#ddd6fe"/>
+  </g>
+  <rect x="336" y="247" width="52" height="96" rx="4" fill="#f3f4f6"/>
+  <g fill="#d1d5db">
+    <rect x="341" y="255" width="42" height="6" rx="3"/>
+    <rect x="341" y="267" width="42" height="6" rx="3"/>
+    <rect x="341" y="279" width="42" height="6" rx="3"/>
+  </g>
+  <rect x="340" y="327" width="44" height="12" rx="3" fill="#f59e0b"/>
+  <path d="M174 358 H426 L414 374 H186 Z" fill="#e5e7eb"/>
+  <rect x="276" y="358" width="48" height="5" rx="2" fill="#9ca3af"/>
+
+  <!-- Phone: checkout with the cart bar -->
+  <rect x="428" y="262" width="82" height="146" rx="13" fill="#1f2937"/>
+  <rect x="435" y="273" width="68" height="124" rx="5" fill="#fff"/>
+  <rect x="440" y="279" width="58" height="9" rx="4" fill="#e5e7eb"/>
+  <rect x="440" y="294" width="27" height="27" rx="3" fill="#fecaca"/>
+  <rect x="471" y="294" width="27" height="27" rx="3" fill="#fde68a"/>
+  <rect x="440" y="325" width="27" height="27" rx="3" fill="#bae6fd"/>
+  <rect x="471" y="325" width="27" height="27" rx="3" fill="#99f6e4"/>
+  <rect x="435" y="379" width="68" height="18" rx="4" fill="#f59e0b"/>
+  <rect x="459" y="266" width="20" height="3" rx="1.5" fill="#4b5563"/>
+</svg>
