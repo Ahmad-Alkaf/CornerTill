@@ -11,9 +11,13 @@ use Illuminate\Support\Str;
 
 /**
  * Demo data for the README and welcome-page screenshots (public/assets/screenshots).
- * It recreates the data of the 2023 screenshots: the 10 food products (prices,
- * stock, images), the owner "Ali" and the cashier "Rogers Gorczany", and bills
- * that give dashboard numbers close to the old ones.
+ * It recreates the data of the 2023 screenshots: the 10 food products (prices and
+ * stock), the owner "Ali" and the cashier "Rogers Gorczany", and bills that give
+ * dashboard numbers close to the old ones.
+ *
+ * The product images in storage/products-template-images were made for CornerTill:
+ * each one is an emoji of the Noto Color Emoji font (SIL Open Font License 1.1) on
+ * a color background, 480 x 360 px.
  *
  * Use it only on an empty, disposable database:
  *   php artisan migrate:fresh --force
@@ -27,16 +31,16 @@ class ScreenshotDemoSeeder extends Seeder
 
     /** Shown price (tax included) => [name, stock, image file in storage/products-template-images]. Newest first. */
     private const PRODUCTS = [
-        ['Rice Chicken', 29, 8, 'rice chicken.jpg'],
+        ['Rice Chicken', 29, 8, 'rice-chicken.jpg'],
         ['Pizza', 18, 0, 'pizza.jpg'],
         ['Pasta', 15, 40, 'pasta.jpg'],
-        ['French Fries', 3.45, 31, 'french fries.jpg'],
-        ['Curry with Rice', 20, 22, 'curry with rice.jpg'],
+        ['French Fries', 3.45, 31, 'french-fries.jpg'],
+        ['Curry with Rice', 20, 22, 'curry-with-rice.jpg'],
         ['Burger', 6, 25, 'burger.jpg'],
-        ['Orange Juice', 4, 11, 'orange juice.jpg'],
+        ['Orange Juice', 4, 11, 'orange-juice.jpg'],
         ['Red Tea', 3, 40, 'tea.jpg'],
-        ['Coca Cola', 2.5, 124, 'Coca Cola.jpg'],
-        ['Water', 1, 86, 'water bottle.jpg'],
+        ['Cola', 2.5, 124, 'cola.jpg'],
+        ['Water', 1, 86, 'water.jpg'],
     ];
 
     /** Monthly sales (tax included) of the 2023 dashboard, oldest month first; the last value is the current month. */
