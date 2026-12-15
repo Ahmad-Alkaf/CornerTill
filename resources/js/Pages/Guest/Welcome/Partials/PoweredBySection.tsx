@@ -34,10 +34,13 @@ export default function PoweredBySection() {
           <div className="-mt-32 ms-auto me-auto w-10/12 px-1 sm:px-8 md:w-6/12 md:px-4 lg:w-4/12">
             <div className="relative mb-6 flex w-full min-w-0 flex-col break-words rounded-lg bg-primary-600 shadow-lg">
               <img
-                src="assets/cloud-service-cut.jpg"
-                className="w-full rounded-t-lg align-middle"
+                src="/assets/cloud-devices.svg"
+                className="h-auto w-full rounded-t-lg align-middle"
+                width={600}
+                height={480}
                 alt={t("Cloud servers")}
                 loading="lazy"
+                decoding="async"
               />
               <blockquote className="relative mb-4 p-8">
                 <svg

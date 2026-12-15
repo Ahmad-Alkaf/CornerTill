@@ -11,9 +11,13 @@ use Illuminate\Support\Str;
 
 /**
  * Demo data for the README and welcome-page screenshots (public/assets/screenshots).
- * It recreates the data of the 2023 screenshots: the 10 food products (prices,
- * stock, images), the owner "Ali" and the cashier "Rogers Gorczany", and bills
- * that give dashboard numbers close to the old ones.
+ * It recreates the data of the 2023 screenshots: the 10 food products (prices and
+ * stock), the owner "Ali" and the cashier "Rogers Gorczany", and bills that give
+ * dashboard numbers close to the old ones.
+ *
+ * The product images in database/seeders/product-images were made for CornerTill:
+ * each one is an emoji of the Noto Color Emoji font (SIL Open Font License 1.1) on
+ * a color background, 480 x 360 px.
  *
  * Use it only on an empty, disposable database:
  *   php artisan migrate:fresh --force
@@ -25,18 +29,18 @@ class ScreenshotDemoSeeder extends Seeder
 {
     private const TAX = 0.15;
 
-    /** Shown price (tax included) => [name, stock, image file in storage/products-template-images]. Newest first. */
+    /** Shown price (tax included) => [name, stock, image file in database/seeders/product-images]. Newest first. */
     private const PRODUCTS = [
-        ['Rice Chicken', 29, 8, 'rice chicken.jpg'],
+        ['Rice Chicken', 29, 8, 'rice-chicken.jpg'],
         ['Pizza', 18, 0, 'pizza.jpg'],
         ['Pasta', 15, 40, 'pasta.jpg'],
-        ['French Fries', 3.45, 31, 'french fries.jpg'],
-        ['Curry with Rice', 20, 22, 'curry with rice.jpg'],
+        ['French Fries', 3.45, 31, 'french-fries.jpg'],
+        ['Curry with Rice', 20, 22, 'curry-with-rice.jpg'],
         ['Burger', 6, 25, 'burger.jpg'],
-        ['Orange Juice', 4, 11, 'orange juice.jpg'],
+        ['Orange Juice', 4, 11, 'orange-juice.jpg'],
         ['Red Tea', 3, 40, 'tea.jpg'],
-        ['Coca Cola', 2.5, 124, 'Coca Cola.jpg'],
-        ['Water', 1, 86, 'water bottle.jpg'],
+        ['Cola', 2.5, 124, 'cola.jpg'],
+        ['Water', 1, 86, 'water.jpg'],
     ];
 
     /** Monthly sales (tax included) of the 2023 dashboard, oldest month first; the last value is the current month. */
@@ -58,6 +62,11 @@ class ScreenshotDemoSeeder extends Seeder
 
     public function run(): void
     {
+        // Check the images first, so that a missing file stops the seeder before it writes data.
+        foreach (self::PRODUCTS as [$name, , , $image])
+            if (! is_file(self::imagePath($image)))
+                throw new \RuntimeException("The image of the demo product \"$name\" is missing: " . self::imagePath($image));
+
         mt_srand(2023);
         $now = Carbon::now();
 
@@ -72,12 +81,11 @@ class ScreenshotDemoSeeder extends Seeder
 
         // Products: the stored price has no tax; the app shows price * (1 + tax).
         foreach (array_reverse(self::PRODUCTS) as $i => [$name, $shown, $stock, $image]) {
-            $file = Str::slug(pathinfo($image, PATHINFO_FILENAME)) . '.jpg';
-            Storage::disk('products-images')->put($file, file_get_contents(storage_path('products-template-images/' . $image)));
+            Storage::disk('products-images')->put($image, file_get_contents(self::imagePath($image)));
             $price = round($shown / (1 + self::TAX), 2);
             $id = (string) Str::ulid();
             DB::table('products')->insert([
-                'id' => $id, 'name' => $name, 'price' => $price, 'stock' => $stock, 'img' => $file,
+                'id' => $id, 'name' => $name, 'price' => $price, 'stock' => $stock, 'img' => $image,
                 'createdBy_id' => $this->ali, 'business_id' => $this->businessId,
                 'created_at' => $now->copy()->subDays(30)->addMinutes($i), 'updated_at' => $now,
             ]);
@@ -145,6 +153,12 @@ class ScreenshotDemoSeeder extends Seeder
 
         foreach (array_chunk($this->bills, 500) as $chunk) DB::table('bills')->insert($chunk);
         foreach (array_chunk($this->details, 1000) as $chunk) DB::table('bill_details')->insert($chunk);
+    }
+
+    /** The demo images are in the repository, not in storage/: a storage volume can keep old files. */
+    private static function imagePath(string $image): string
+    {
+        return database_path('seeders/product-images/' . $image);
     }
 
     private function user(string $name, string $email, string $role, Carbon $now): string
