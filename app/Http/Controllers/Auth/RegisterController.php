@@ -28,8 +28,8 @@ class RegisterController extends Controller
      * The name and email from the social sign-in provider, if they did not expire,
      * and the name of the provider (for example "Google").
      * `confirmed`: the provider confirmed the email (session data from before this
-     * key: true, as before). `passwordless`: Google confirmed the email, so the form
-     * asks no password.
+     * key: true, as before). `passwordless`: Google owns the email address (a Gmail
+     * or Google Workspace address), so the form asks no password.
      *
      * @return array{name: ?string, email: ?string, provider: ?string, confirmed: bool, passwordless: bool}|null
      */
