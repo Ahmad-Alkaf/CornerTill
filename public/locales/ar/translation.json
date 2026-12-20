@@ -783,6 +783,8 @@
     "To get a copy of your records, email <mail>support@kaflabs.com</mail>.": "للحصول على نسخة من سجلاتك، راسلنا على <mail>support@kaflabs.com</mail>.",
     "Point of Sale App": "تطبيق نقاط البيع",
     "You can add the address, phone, and tax rate later in the business settings.": "يمكنك إضافة العنوان ورقم الهاتف ومعدل الضريبة لاحقًا في إعدادات المتجر.",
+    "{{provider}} confirmed your email address. To finish, choose a password for your CornerTill login and enter the name of your shop.": "تم تأكيد بريدك الإلكتروني عبر {{provider}}. لإكمال التسجيل، اختر كلمة مرور لتسجيل الدخول إلى كورنر تِل، وأدخل اسم متجرك.",
+    "Your email address is confirmed. To finish, choose a password for your CornerTill login and enter the name of your shop.": "تم تأكيد بريدك الإلكتروني. لإكمال التسجيل، اختر كلمة مرور لتسجيل الدخول إلى كورنر تِل، وأدخل اسم متجرك.",
     "The receipts show the address.": "يظهر العنوان في الإيصالات.",
     "Start selling in two steps": "ابدأ البيع في خطوتين",
     "Add your first product": "أضف منتجك الأول",

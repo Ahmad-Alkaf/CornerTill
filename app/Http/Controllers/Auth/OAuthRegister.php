@@ -40,6 +40,8 @@ class OAuthRegister extends Controller
     public function callback(string $provider)
     {
         if ($this->isEnabled($provider)) {
+            // The name that the sign-up form shows ("Google confirmed your email address").
+            $providerName = ['google' => 'Google', 'github' => 'GitHub', 'x' => 'X'][$provider];
             if ($provider == 'x')
                 $provider = 'twitter-oauth-2';
 
@@ -59,6 +61,7 @@ class OAuthRegister extends Controller
             session()->put(RegisterController::OAUTH_SESSION_KEY, [
                 'name' => $userInfo->name ?? $userInfo->nickname ?? null,
                 'email' => $userInfo->email ?? null,
+                'provider' => $providerName,
                 'expires_at' => now()->addHour()->getTimestamp(),
             ]);
 
