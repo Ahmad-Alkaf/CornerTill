@@ -197,6 +197,42 @@ class GoogleSignInTest extends TestCase
         $this->assertTrue($user->fresh()->has_password);
     }
 
+    public function test_the_password_reset_that_the_refusal_names_ends_the_other_sessions(): void
+    {
+        Notification::fake();
+        // Another person signs up with this Gmail address (unconfirmed) and keeps the session.
+        $this->post('/register', $this->shopNameOnly('sara@gmail.com', ['password' => 'other-pass-1']))
+            ->assertSessionHasNoErrors();
+        $account = User::where('email', 'sara@gmail.com')->firstOrFail();
+        $this->get('/verify-email')->assertOk();
+        $otherSession = session()->all();
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+
+        // The owner of the address: Google refuses and names "Forgot your password?".
+        $this->mockGoogleUser('sara@gmail.com', true);
+        $this->get('/auth/google/callback')->assertRedirect(route('login'))->assertSessionHasErrors('google');
+        $this->post('/forgot-password', ['email' => 'sara@gmail.com'])->assertSessionHasNoErrors();
+        Notification::assertSentTo($account, ResetPassword::class, function ($notification) {
+            $this->post('/reset-password', [
+                'token' => $notification->token, 'email' => 'sara@gmail.com',
+                'password' => 'owner-pass-1', 'password_confirmation' => 'owner-pass-1',
+            ])->assertSessionHasNoErrors();
+            return true;
+        });
+        $this->assertNotNull($account->fresh()->email_verified_at);
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->get('/auth/google/callback')->assertRedirect(RouteServiceProvider::HOME);
+
+        // The session of the other person ends at its next request (AuthenticateSession).
+        $this->app['auth']->forgetGuards();
+        $this->flushSession();
+        $this->withSession($otherSession)->get('/inventory')->assertRedirect(route('login'));
+        $this->assertGuest();
+        $this->assertSame('sara@gmail.com', $account->fresh()->email);
+    }
+
     public function test_an_unconfirmed_account_that_an_owner_added_is_not_linked_by_google(): void
     {
         $owner = $this->account('owner@example.com');
@@ -312,6 +348,8 @@ class GoogleSignInTest extends TestCase
         $this->assertSame('Sara@Gmail.com', OAuthRegister::sameEmail($candidates, 'sara@gmail.com')?->email);
         $this->assertNull(OAuthRegister::sameEmail([new User(['email' => 'sara@gmäil.com'])], 'sara@gmail.com'));
         $this->assertNull(OAuthRegister::sameEmail([new User(['email' => 'strasse@gmail.com'])], 'straße@gmail.com'));
+        // U+212A KELVIN SIGN: mb_strtolower() makes it "k".
+        $this->assertNull(OAuthRegister::sameEmail([new User(['email' => "\u{212A}ate@gmail.com"])], 'kate@gmail.com'));
     }
 
     public function test_google_owns_only_gmail_and_workspace_addresses(): void

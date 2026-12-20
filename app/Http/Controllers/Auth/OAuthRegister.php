@@ -117,15 +117,17 @@ class OAuthRegister extends Controller
     }
 
     /**
-     * The account with exactly this email address (letter case ignored), not an address
-     * that the database collation thinks is equal (accents, "ß" and "ss").
+     * The account with exactly this email address (only the case of the ASCII letters
+     * ignored, as RegisterController::isOAuthEmail()), not an address that the database
+     * collation or a Unicode case folding thinks is equal (accents, "ß" and "ss", the
+     * Kelvin sign and "k").
      *
      * @param iterable<User> $candidates
      */
     public static function sameEmail(iterable $candidates, string $email): ?User
     {
         foreach ($candidates as $candidate) {
-            if (mb_strtolower((string) $candidate->email) === mb_strtolower($email))
+            if (strcasecmp((string) $candidate->email, $email) === 0)
                 return $candidate;
         }
         return null;
