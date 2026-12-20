@@ -7,6 +7,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\InviteAccountToBusiness;
@@ -54,6 +55,7 @@ class UserController extends Controller
         if (isset($account->id)) { //update a business's account
             $account->fill($request->validated());
             if ($account->isDirty('email')) {
+                self::failIfNoPassword($account);
                 $account->email_verified_at = null;
             }
             $account->save();
@@ -62,12 +64,24 @@ class UserController extends Controller
         } else { //update profile
             $request->user()->fill($request->validated());
             if ($request->user()->isDirty('email')) {
+                self::failIfNoPassword($request->user());
                 $request->user()->email_verified_at = null;
             }
             $request->user()->save();
             return redirect()->back()
                 ->with('success', __('Successfully updated'));
         }
+    }
+
+    /**
+     * An account without a known password (sign-up with Google) signs in only with
+     * Google, with its email address. A changed email would lock it out, so it
+     * chooses a password first.
+     */
+    private static function failIfNoPassword(User $account): void
+    {
+        if ($account->has_password === false)
+            throw ValidationException::withMessages(['email' => __('An account without a password cannot change its email address. First choose a password in the profile.')]);
     }
 
     /**

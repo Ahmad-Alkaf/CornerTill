@@ -7,6 +7,8 @@ import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMateria
 import { IBusiness } from "@/types";
 import SupportEmailLink from "@/Components/SupportEmailLink";
 import { useTranslation } from "react-i18next";
+import { Link, usePage } from "@inertiajs/react";
+import { PageProps } from "@/types";
 
 export default function DeleteBusinessSection({
   business,
@@ -14,6 +16,8 @@ export default function DeleteBusinessSection({
   business: IBusiness;
 }) {
   const [confirmingUserDeletion, setConfirmingUserDeletion] = useState(false);
+  // An account that signed up with Google chooses a password in the profile first.
+  const hasPassword = usePage<PageProps>().props.auth.user?.has_password !== false;
   const passwordInput = useRef<HTMLInputElement>(null);
 
   const {
@@ -90,6 +94,7 @@ export default function DeleteBusinessSection({
               )}
                 </p>
 
+            {hasPassword ? (
             <div className="mt-6">
               <Input
                 id="password"
@@ -111,6 +116,14 @@ export default function DeleteBusinessSection({
                 disabled={processing}
               />
             </div>
+            ) : (
+              <p className="mt-6 text-sm text-gray-800">
+                {t("Your account has no password yet. To delete the business, first choose a password in your profile.")}{" "}
+                <Link href={route("profile.edit")} className="text-primary-800 underline">
+                  {t("Profile")}
+                </Link>
+              </p>
+            )}
 
             <div className="mt-6 flex justify-end">
               <SecondaryMaterialBtn onClick={closeModal}>
@@ -120,7 +133,7 @@ export default function DeleteBusinessSection({
               <DangerButton
                 type="submit"
                 className="ms-3"
-                disabled={processing}
+                disabled={processing || !hasPassword}
               >
                 { t( "Delete Business" ) }
               </DangerButton>

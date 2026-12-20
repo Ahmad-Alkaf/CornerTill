@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Requests\Business\StoreBusinessRequest;
 use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
@@ -31,6 +32,12 @@ class RegisterRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
+        // After Google the form has no password field. A blank value (TrimStrings keeps
+        // the spaces of a password) is no password, so the account gets a random one.
+        $password = $this->input('password');
+        if (is_string($password) && trim($password) === '' && $this->passwordIsOptional())
+            $this->merge(['password' => null]);
+
         $business = $this->input('business');
         if (!is_array($business))
             return;
@@ -59,10 +66,22 @@ class RegisterRequest extends FormRequest
             'name' => 'required|string|max:255',
             'email' => 'required|string|email|max:255|unique:' . User::class,
             // No confirmation field: the short sign-up form asks for the password once.
-            'password' => ['required', Password::defaults()],
+            // After Google (a confirmed email, and the form sends that email) the form
+            // has no password field: RegisterController gives the account a random password.
+            'password' => $this->passwordIsOptional()
+                ? ['nullable', Password::defaults()]
+                : ['required', Password::defaults()],
             'role' => ['required', Rule::in(User::$ROLES)],
             ...$fixedBusinessRules,
         ];
+    }
+
+    /** True after Google confirmed the email that the form sends (OAuthRegister). */
+    private function passwordIsOptional(): bool
+    {
+        $oauth = RegisterController::oauthInfo();
+        return ($oauth['passwordless'] ?? false)
+            && RegisterController::isOAuthEmail($oauth, $this->input('email'));
     }
 
     /**

@@ -4,6 +4,8 @@ import Input from "@/Components/Inputs/Input";
 import { Transition } from "@headlessui/react";
 import useBetterForm from "@/Utilities/useBetterForm";
 import PrimaryMaterialBtn from "@/Components/Buttons/Material/PrimaryMaterialBtn";
+import { usePage } from "@inertiajs/react";
+import { PageProps } from "@/types";
 
 export default function UpdatePasswordForm({
   className = "",
@@ -11,6 +13,8 @@ export default function UpdatePasswordForm({
   className?: string;
 }) {
   const { t } = useTranslation();
+  // An account that signed up with Google has no password yet: no current password.
+  const hasPassword = usePage<PageProps>().props.auth.user?.has_password !== false;
   const passwordInput = useRef<HTMLInputElement>(null);
   const currentPasswordInput = useRef<HTMLInputElement>(null);
 
@@ -55,11 +59,14 @@ export default function UpdatePasswordForm({
         <h2 className="text-lg font-medium text-gray-900">{t("Update Password")}</h2>
 
         <p className="mt-1 text-normal text-gray-600">
-          {t("Ensure your account is using a long, random password to stay secure.")}
+          {hasPassword
+            ? t("Ensure your account is using a long, random password to stay secure.")
+            : t("Your account signs in with Google and has no password yet. Choose a password to log in with your email address too.")}
         </p>
       </header>
 
       <form onSubmit={updatePassword} className="mt-6 space-y-6">
+        {hasPassword && (
         <div>
           <Input
             id="current_password"
@@ -76,6 +83,7 @@ export default function UpdatePasswordForm({
             disabled={processing}
           />
         </div>
+        )}
 
         <div>
           <Input

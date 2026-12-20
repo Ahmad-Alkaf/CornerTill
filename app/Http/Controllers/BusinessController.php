@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Validation\ValidationException;
 use App\Http\Requests\Business\UpdateBusinessRequest;
 
 class BusinessController extends Controller
@@ -213,6 +214,10 @@ class BusinessController extends Controller
      */
     public function destroy(Request $request, Business $business)
     {
+        // An account without a known password (sign-up with Google) chooses one in the
+        // profile first: the deletion always asks for the password.
+        if ($request->user()->has_password === false)
+            throw ValidationException::withMessages(['password' => __('Your account has no password yet. To delete the business, first choose a password in your profile.')]);
         $request->validate([
             'password' => ['required', 'current_password'],
         ]);

@@ -28,6 +28,8 @@ export interface ICreateUser {
 export interface IUser extends ICreateUser, BasicModel, SoftDelete {
   email_verified_at: string;
   business_id: string;
+  /** False: the account signed up with Google, and nobody knows its password. */
+  has_password?: boolean;
 }
 
 export type PageProps<T extends Record<string, unknown> = Record<string, unknown>,> = T & {
