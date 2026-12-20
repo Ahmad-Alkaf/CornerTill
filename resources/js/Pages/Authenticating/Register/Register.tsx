@@ -30,11 +30,18 @@ function withTimeout(
   ]);
 }
 
-/** `oauth`: the name and email from Google, GitHub, or X (kept in the server session, not in the URL). */
+/**
+ * `oauth`: the name and email from Google, GitHub, or X (kept in the server session, not in the URL),
+ * and the name of the provider.
+ */
 export default function Register({
   oauth,
 }: {
-  oauth: { name: string | null; email: string | null } | null;
+  oauth: {
+    name: string | null;
+    email: string | null;
+    provider?: string | null;
+  } | null;
 }) {
   const params = new URLSearchParams(window.location.search);
 
@@ -111,7 +118,24 @@ export default function Register({
             {t("Register")}
           </h1>
         </header>
-        <section>
+        <section className="space-y-4">
+          {oauth?.email && (
+            // After Google, GitHub, or X: the visitor sees that the provider step worked,
+            // and why the form still asks for a password.
+            <p
+              role="status"
+              className="rounded-md bg-teal-50 p-3 text-sm text-teal-900"
+            >
+              {oauth.provider
+                ? t(
+                    "{{provider}} confirmed your email address. To finish, choose a password for your CornerTill login and enter the name of your shop.",
+                    { provider: oauth.provider },
+                  )
+                : t(
+                    "Your email address is confirmed. To finish, choose a password for your CornerTill login and enter the name of your shop.",
+                  )}
+            </p>
+          )}
           <form
             className="space-y-4"
             onSubmit={submit}

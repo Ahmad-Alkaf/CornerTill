@@ -70,7 +70,19 @@ class OAuthRegisterTest extends TestCase
         $this->get($location)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->component('Authenticating/Register/Register')
             ->where('oauth.name', 'Sara Ali')
-            ->where('oauth.email', 'sara@example.com'));
+            ->where('oauth.email', 'sara@example.com')
+            ->where('oauth.provider', 'Google'));
+    }
+
+    public function test_provider_data_without_the_provider_name_still_fills_the_form(): void
+    {
+        // Session data from before the provider name was kept.
+        $this->withSession([RegisterController::OAUTH_SESSION_KEY => [
+            'name' => 'Sara Ali', 'email' => 'sara@example.com', 'expires_at' => now()->addHour()->getTimestamp(),
+        ]])->get('/register')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Authenticating/Register/Register')
+            ->where('oauth.email', 'sara@example.com')
+            ->where('oauth.provider', null));
     }
 
     public function test_the_redirect_keeps_the_plan_in_the_session_and_lets_socialite_set_the_state(): void

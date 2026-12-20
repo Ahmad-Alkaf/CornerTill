@@ -24,16 +24,21 @@ class RegisterController extends Controller
     public const OAUTH_SESSION_KEY = 'oauthRegister';
 
     /**
-     * The name and email from the social sign-in provider, if they did not expire.
+     * The name and email from the social sign-in provider, if they did not expire,
+     * and the name of the provider (for example "Google").
      *
-     * @return array{name: ?string, email: ?string}|null
+     * @return array{name: ?string, email: ?string, provider: ?string}|null
      */
     private function oauthInfo(): ?array
     {
         $info = session(self::OAUTH_SESSION_KEY);
         if (!is_array($info) || ($info['expires_at'] ?? 0) < now()->getTimestamp())
             return null;
-        return ['name' => $info['name'] ?? null, 'email' => $info['email'] ?? null];
+        return [
+            'name' => $info['name'] ?? null,
+            'email' => $info['email'] ?? null,
+            'provider' => $info['provider'] ?? null,
+        ];
     }
 
     /**
