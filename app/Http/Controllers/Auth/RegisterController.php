@@ -8,6 +8,7 @@ use Inertia\Response;
 use App\Models\Business;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Http\RedirectResponse;
@@ -24,16 +25,37 @@ class RegisterController extends Controller
     public const OAUTH_SESSION_KEY = 'oauthRegister';
 
     /**
-     * The name and email from the social sign-in provider, if they did not expire.
+     * The name and email from the social sign-in provider, if they did not expire,
+     * and the name of the provider (for example "Google").
+     * `confirmed`: the provider confirmed the email (session data from before this
+     * key: true, as before). `passwordless`: Google owns the email address (a Gmail
+     * or Google Workspace address), so the form asks no password.
      *
-     * @return array{name: ?string, email: ?string}|null
+     * @return array{name: ?string, email: ?string, provider: ?string, confirmed: bool, passwordless: bool}|null
      */
-    private function oauthInfo(): ?array
+    public static function oauthInfo(): ?array
     {
         $info = session(self::OAUTH_SESSION_KEY);
         if (!is_array($info) || ($info['expires_at'] ?? 0) < now()->getTimestamp())
             return null;
-        return ['name' => $info['name'] ?? null, 'email' => $info['email'] ?? null];
+        $confirmed = (bool) ($info['confirmed'] ?? true);
+        return [
+            'name' => $info['name'] ?? null,
+            'email' => $info['email'] ?? null,
+            'provider' => $info['provider'] ?? null,
+            'confirmed' => $confirmed,
+            'passwordless' => $confirmed && (bool) ($info['passwordless'] ?? false),
+        ];
+    }
+
+    /**
+     * True when the form sends the email that the provider gave (case-insensitive).
+     */
+    public static function isOAuthEmail(?array $oauth, mixed $email): bool
+    {
+        $oauthEmail = $oauth['email'] ?? null;
+        return is_string($oauthEmail) && $oauthEmail !== '' && is_string($email)
+            && strcasecmp($oauthEmail, $email) === 0;
     }
 
     /**
@@ -42,7 +64,7 @@ class RegisterController extends Controller
     public function create(): Response
     {
         return Inertia::render('Authenticating/Register/Register', [
-            'oauth' => $this->oauthInfo(),
+            'oauth' => self::oauthInfo(),
         ])->withViewData(['meta' => [
             'title' => __('Register'),
             'description' => __('Register your business on CornerTill.'),
@@ -57,13 +79,22 @@ class RegisterController extends Controller
     public function store(RegisterRequest $request): RedirectResponse
     {
         $registerInfo = $request->validated();
-        $user = new User($registerInfo);
 
         // The provider confirmed this email (OAuthRegister). The email is marked as
         // confirmed only when the form sends exactly that email.
-        $oauthEmail = $this->oauthInfo()['email'] ?? null;
-        $emailConfirmed = is_string($oauthEmail) && $oauthEmail !== ''
-            && strcasecmp($oauthEmail, (string) $registerInfo['email']) === 0;
+        $oauth = self::oauthInfo();
+        $isOAuthEmail = self::isOAuthEmail($oauth, $registerInfo['email'] ?? null);
+        $emailConfirmed = $isOAuthEmail && $oauth['confirmed'];
+
+        // After Google the form has no password field (RegisterRequest). The account gets
+        // a random password that nobody knows: it signs in with Google, or the owner sets
+        // a password with "Forgot your password?".
+        $passwordless = empty($registerInfo['password']) && $isOAuthEmail && $oauth['passwordless'];
+        if ($passwordless)
+            $registerInfo['password'] = Str::random(64);
+
+        $user = new User($registerInfo);
+        $user->has_password = !$passwordless;
 
         // The sign-up form asks only for the business name. The browser sends the country,
         // currency, and phone code; the owner changes them and adds the rest in the settings.

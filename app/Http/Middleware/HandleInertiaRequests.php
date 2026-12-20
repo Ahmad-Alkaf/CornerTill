@@ -33,7 +33,8 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user(),
+                // `has_password` is hidden in other places (for example the receipt page).
+                'user' => $request->user()?->makeVisible('has_password'),
                 'business' => $request->user()?->business,
             ],
             'flash' => [

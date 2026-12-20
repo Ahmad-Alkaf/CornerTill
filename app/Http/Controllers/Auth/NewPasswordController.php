@@ -51,6 +51,7 @@ class NewPasswordController extends Controller
                     $user->markEmailAsVerified();
                 $user->forceFill([
                     'password' => Hash::make($request->password),
+                    'has_password' => true,
                     'remember_token' => Str::random(60),
                 ])->save();
 

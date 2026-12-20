@@ -15,14 +15,17 @@ class PasswordController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
+        // An account that signed up with Google has a password that nobody knows
+        // (`has_password` false): it chooses its first password without the current one.
         $validated = $request->validate([
-            'current_password' => ['required', 'current_password'],
+            ...($request->user()->has_password === false ? [] : ['current_password' => ['required', 'current_password']]),
             'password' => ['required', Password::defaults(), 'confirmed'],
         ]);
 
-        $request->user()->update([
+        $request->user()->forceFill([
             'password' => Hash::make($validated['password']),
-        ]);
+            'has_password' => true,
+        ])->save();
 
         return back()->with('success', __('Successfully updated'));
     }
