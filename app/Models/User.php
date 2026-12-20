@@ -53,6 +53,8 @@ class User extends Authenticatable implements MustVerifyEmail, CanResetPassword
     protected $hidden = [
         'password',
         'remember_token',
+        // Only the signed-in user sees it (HandleInertiaRequests), not a receipt page.
+        'has_password',
     ];
 
     /**
@@ -63,6 +65,9 @@ class User extends Authenticatable implements MustVerifyEmail, CanResetPassword
     protected $casts = [
         'email_verified_at' => 'datetime',
         'password' => 'hashed',
+        // False: nobody knows the password (sign-up with Google). The profile then sets a
+        // password without the current one.
+        'has_password' => 'boolean',
         'taxPercent' => 'float',
     ];
 

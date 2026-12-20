@@ -47,5 +47,11 @@
     "Register your business on CornerTill.": "سجّل متجرك في كورنر تِل.",
     "CornerTill Privacy Policy. Supplement to the KafLabs Privacy Policy.": "سياسة الخصوصية في كورنر تِل. ملحق بسياسة الخصوصية لدى KafLabs.",
     "CornerTill Terms. Supplement to the KafLabs Terms of Service.": "شروط كورنر تِل. ملحق بشروط الخدمة لدى KafLabs.",
-    "Go to the home page": "اذهب إلى الصفحة الرئيسية"
+    "Go to the home page": "اذهب إلى الصفحة الرئيسية",
+    "Google did not confirm this email address. Log in with your email and password.": "لم يتم تأكيد هذا البريد الإلكتروني عبر Google. سجّل الدخول ببريدك الإلكتروني وكلمة المرور.",
+    "This account is deleted. The owner of the business can restore it.": "هذا الحساب محذوف. يستطيع مالك المتجر استعادته.",
+    "Google confirmed your email address. Your old CornerTill password does not work any more: to log in with a password, choose a new one in your profile.": "تم تأكيد بريدك الإلكتروني عبر Google. كلمة مرورك القديمة في كورنر تِل لم تعد تعمل: لتسجيل الدخول بكلمة مرور، اختر كلمة مرور جديدة في ملفك الشخصي.",
+    "Your account has no password yet. To delete the business, first choose a password in your profile.": "ليست لحسابك كلمة مرور بعد. لحذف المتجر، اختر أولًا كلمة مرور في ملفك الشخصي.",
+    "This account has not confirmed its email address yet. Open the link in the email from CornerTill, or use \"Forgot your password?\".": "لم يؤكد هذا الحساب بريده الإلكتروني بعد. افتح الرابط في رسالة البريد الإلكتروني من كورنر تِل، أو استخدم «هل نسيت كلمة المرور؟».",
+    "An account without a password cannot change its email address. First choose a password in the profile.": "لا يمكن تغيير البريد الإلكتروني لحساب ليست له كلمة مرور. اختر أولًا كلمة مرور في الملف الشخصي."
 }

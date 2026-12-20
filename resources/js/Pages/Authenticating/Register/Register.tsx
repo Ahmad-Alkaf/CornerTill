@@ -32,7 +32,8 @@ function withTimeout(
 
 /**
  * `oauth`: the name and email from Google, GitHub, or X (kept in the server session, not in the URL),
- * and the name of the provider.
+ * and the name of the provider. `confirmed`: the provider confirmed the email (missing: true).
+ * `passwordless`: Google confirmed the email, so the form asks no password.
  */
 export default function Register({
   oauth,
@@ -41,9 +42,18 @@ export default function Register({
     name: string | null;
     email: string | null;
     provider?: string | null;
+    confirmed?: boolean;
+    passwordless?: boolean;
   } | null;
 }) {
   const params = new URLSearchParams(window.location.search);
+  // The provider gave a confirmed email: the field cannot change, and a message says so.
+  const emailFromProvider = !!oauth?.email && oauth.confirmed !== false;
+  const passwordless = emailFromProvider && !!oauth?.passwordless;
+  // After Google with a name, the form asks only for the shop name.
+  const [onlyShopName] = useState(
+    () => passwordless && (oauth?.name ?? "").trim() !== "",
+  );
 
   const userForm = useBetterForm<RegisterUser>({
     name: oauth?.name ?? "",
@@ -119,21 +129,26 @@ export default function Register({
           </h1>
         </header>
         <section className="space-y-4">
-          {oauth?.email && (
+          {emailFromProvider && (
             // After Google, GitHub, or X: the visitor sees that the provider step worked,
-            // and why the form still asks for a password.
+            // and what is still necessary.
             <p
               role="status"
               className="rounded-md bg-teal-50 p-3 text-sm text-teal-900"
             >
-              {oauth.provider
+              {passwordless
                 ? t(
-                    "{{provider}} confirmed your email address. To finish, choose a password for your CornerTill login and enter the name of your shop.",
-                    { provider: oauth.provider },
+                    "{{provider}} confirmed your email address. Enter the name of your shop to finish.",
+                    { provider: oauth?.provider || "Google" },
                   )
-                : t(
-                    "Your email address is confirmed. To finish, choose a password for your CornerTill login and enter the name of your shop.",
-                  )}
+                : oauth?.provider
+                  ? t(
+                      "{{provider}} confirmed your email address. To finish, choose a password for your CornerTill login and enter the name of your shop.",
+                      { provider: oauth.provider },
+                    )
+                  : t(
+                      "Your email address is confirmed. To finish, choose a password for your CornerTill login and enter the name of your shop.",
+                    )}
             </p>
           )}
           <form
@@ -142,9 +157,14 @@ export default function Register({
             onInput={startDefaults}
             onPointerDown={startDefaults}
           >
-            <UserForm form={userForm} emailFromProvider={!!oauth?.email} />
+            <UserForm
+              form={userForm}
+              emailFromProvider={emailFromProvider}
+              passwordless={passwordless}
+            />
             <Input
               label="Business Name"
+              autoFocus={onlyShopName}
               type="text"
               value={businessForm.data.name}
               errorMsg={businessForm.errors.name}

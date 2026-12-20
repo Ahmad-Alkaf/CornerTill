@@ -31,7 +31,9 @@ class OAuthRegisterTest extends TestCase
 
     private function mockGoogleUser(string $name, string $email): void
     {
-        $user = (new SocialiteUser())->map(['name' => $name, 'email' => $email, 'nickname' => null]);
+        // Google confirmed the email (OpenID `email_verified`), as for each Gmail address.
+        $user = (new SocialiteUser())->setRaw(['email' => $email, 'email_verified' => true])
+            ->map(['name' => $name, 'email' => $email, 'nickname' => null]);
         $provider = Mockery::mock();
         $provider->shouldNotReceive('stateless'); // the OAuth state must be checked
         $provider->shouldReceive('user')->andReturn($user);
