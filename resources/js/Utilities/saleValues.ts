@@ -39,5 +39,8 @@ export function saleTotals(
     lines.reduce((sum, l) => sum + (l.price ?? 0) * l.quantity, 0) *
       (1 + taxPercent),
   );
+  //With no tax, a rounding gap of the lines is not a tax: the two totals are
+  //the same amount (the amount that the payment form asks for).
+  if (!taxPercent) return { subTotal: total, tax: 0, total };
   return { subTotal, tax: cents(total - subTotal), total };
 }
