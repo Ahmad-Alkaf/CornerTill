@@ -12,14 +12,26 @@ import "@fontsource/ibm-plex-sans-arabic/500.css";
 import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "@fontsource/ibm-plex-sans-arabic/700.css";
 import "../css/app.css";
-import i18n from "./i18n";
+import i18n, { saveLanguage } from "./i18n";
 import { createRoot } from "react-dom/client";
-import { createInertiaApp } from "@inertiajs/react";
+import { createInertiaApp, router } from "@inertiajs/react";
 import { resolvePageComponent } from "laravel-vite-plugin/inertia-helpers";
 import { Suspense } from "react";
 import axios from "axios";
 //&#8239; is narrow space character
 const appName = import.meta.env.VITE_APP_NAME || "CornerTill";
+
+/**
+ * The saved language (localStorage, and the cookie that the server reads) is
+ * the same for all tabs, but each page keeps its own language: a page from
+ * the back-forward cache, or a tab that stays open while another tab (or the
+ * EN/AR link of the home page) saves the other language. Before each Inertia
+ * request, save the language of this page, so that the server answers in the
+ * language that the page shows (validation and flash messages).
+ */
+router.on("before", () => {
+  if (i18n.resolvedLanguage) saveLanguage(i18n.resolvedLanguage);
+});
 
 /**
  * After a deploy, the HTML can ask for a JS chunk that the server does not

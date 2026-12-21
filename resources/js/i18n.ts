@@ -32,9 +32,10 @@ languageDetector.addDetector({
 });
 
 /**
- * Save the language for the next page load (the same localStorage key and
- * cookie that i18n.changeLanguage writes), with no change to this page. Use
- * it before a full page load to the URL of that language.
+ * Save the language for the next request or page load (the same localStorage
+ * key and cookie that i18n.changeLanguage writes), with no change to this
+ * page: before a full page load to the URL of that language, and before each
+ * Inertia request (resources/js/app.tsx).
  */
 export function saveLanguage(lng: string): void {
   languageDetector.cacheUserLanguage(lng);
