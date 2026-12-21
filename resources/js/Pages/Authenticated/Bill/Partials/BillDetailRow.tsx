@@ -43,8 +43,7 @@ export default function BillDetailRow({
           </div>
         </td>
         <td title={t("Single item price (Tax included)")}>
-          {/* `ch` is a unit to measure the character `0` width relative to font family and size (e.g., `6ch` means width of `000000` (six zeros) ) */}
-          <span className="mx-1 inline-block w-[5ch]">
+          <span className="mx-1 inline-block whitespace-nowrap">
             <Num
               className="font-semibold text-indigo-700"
               defaultNoAmount
@@ -53,8 +52,7 @@ export default function BillDetailRow({
           </span>
         </td>
         <td title={t("Total items price (Tax not included)")}>
-          {/* `ch` is a unit to measure the character `0` width relative to font family and size (e.g., `6ch` means width of `000000` (six zeros) ) */}
-          <span className="mx-1 inline-block w-[6ch]">
+          <span className="mx-1 inline-block whitespace-nowrap">
             <Num
               className="font-semibold text-secondary-700"
               defaultNoAmount
@@ -65,8 +63,7 @@ export default function BillDetailRow({
           </span>
         </td>
         <td title={t("Total items tax price")}>
-          {/* `ch` is a unit to measure the character `0` width relative to font family and size (e.g., `6ch` means width of `000000` (six zeros) ) */}
-          <span className="mx-1 inline-block w-[5ch]">
+          <span className="mx-1 inline-block whitespace-nowrap">
             <Num
               className="font-semibold text-danger-700"
               defaultNoAmount
@@ -77,8 +74,7 @@ export default function BillDetailRow({
           </span>
         </td>
         <td title={t("Total items price (Tax included)")}>
-          {/* `ch` is a unit to measure the character `0` width relative to font family and size (e.g., `6ch` means width of `000000` (six zeros) ) */}
-          <span className="mx-1 inline-block w-[6ch]">
+          <span className="mx-1 inline-block whitespace-nowrap">
             <Num
               className="font-semibold text-primary-700"
               defaultNoAmount

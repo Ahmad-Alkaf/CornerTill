@@ -4,7 +4,7 @@ import React, { useMemo } from "react";
 import BillDetailsTable from "./BillDetailsTable";
 import ID from "@/Utilities/ID";
 import Num from "@/Utilities/Num";
-import { saleUnitPrice } from "@/Utilities/saleValues";
+import { saleTotals, saleUnitPrice } from "@/Utilities/saleValues";
 import QRCode from "react-qr-code";
 import FromDate from "@/Utilities/FromDate";
 import Logo from "@/Components/Logo/Logo";
@@ -27,13 +27,13 @@ export default function BillInfo({ bill }: { bill: IBill }) {
   //The values of the sale, not the current values of the business.
   const taxPercent = bill.taxPercent ?? bill.business.taxPercent;
   const currency = bill.currency ?? bill.business.currency;
-  const totalPrice = subTotalPrice * (1 + taxPercent);
+  const totals = saleTotals(subTotalPrice, taxPercent);
 
   const { t } = useTranslation();
 
   return (
     <div className="flex min-h-screen flex-col items-center pt-6 print:pt-0 sm:justify-center sm:pt-0">
-      <div className="mt-6 w-full overflow-hidden bg-white px-6 pb-2 pt-4 shadow-md print:mt-4 sm:max-w-md sm:rounded-lg">
+      <div className="mt-6 w-full overflow-hidden bg-white px-6 pb-2 pt-4 shadow-md print:mt-4 print:px-0 sm:max-w-md sm:rounded-lg">
         <section className="space-y-4">
           <header>
             <h1 className="mb-2 text-center text-xs tracking-wider">
@@ -90,7 +90,7 @@ export default function BillInfo({ bill }: { bill: IBill }) {
                 k="Total without VAT"
                 v={
                   <Num
-                    amount={subTotalPrice}
+                    amount={totals.subTotal}
                     showCurrency
                     currency={currency}
                   />
@@ -101,12 +101,10 @@ export default function BillInfo({ bill }: { bill: IBill }) {
 
             {taxPercent !== 0 && (
               <KeyValue
-                k={`${t("VAT")} (%${Number(
-                  (taxPercent * 100).toFixed(2),
-                )})`}
+                k={`${t("VAT")} (${Number((taxPercent * 100).toFixed(2))}%)`}
                 v={
                   <Num
-                    amount={subTotalPrice * taxPercent}
+                    amount={totals.tax}
                     showCurrency
                     currency={currency}
                   />
@@ -118,7 +116,7 @@ export default function BillInfo({ bill }: { bill: IBill }) {
               k="Net Invoice"
               v={
                 <Num
-                  amount={totalPrice}
+                  amount={totals.total}
                   currency={currency}
                   showCurrency
                 />
@@ -146,7 +144,7 @@ export default function BillInfo({ bill }: { bill: IBill }) {
                     amount={
                       bill.cashReceived === null
                         ? null
-                        : bill.cashReceived - totalPrice
+                        : bill.cashReceived - totals.total
                     }
                     noAmount="Digital Payment"
                     currency={currency}
