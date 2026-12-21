@@ -3,7 +3,7 @@ import Input from "@/Components/Inputs/Input";
 import { Transition } from "@headlessui/react";
 import useBetterForm from "@/Utilities/useBetterForm";
 import { IBusiness } from "@/types";
-import { FormEventHandler } from "react";
+import { FormEventHandler, useState } from "react";
 import TaxRateInput from "@/Pages/Authenticating/Register/Partials/BusinessForm/Partials/TaxRateInput";
 import PrimaryMaterialBtn from "@/Components/Buttons/Material/PrimaryMaterialBtn";
 import { useTranslation } from "react-i18next";
@@ -23,6 +23,12 @@ export default function FinancialSection({
     taxPercent: business.taxPercent,
     taxIdentificationNumber: business.taxIdentificationNumber,
   });
+  // The text of the tax rate field. The form keeps the rate as a fraction
+  // (0.07), and 0.07 * 100 is 7.000000000000001 in JavaScript: the field showed
+  // that text, and the next keys (".5") were lost.
+  const [taxRateText, setTaxRateText] = useState(() =>
+    String(Number((business.taxPercent * 100).toFixed(2))),
+  );
 
   const submit: FormEventHandler = (e) => {
     e.preventDefault();
@@ -86,13 +92,14 @@ export default function FinancialSection({
             disabled={form.processing}
             errorMsg={form.errors.taxPercent}
             hideError={form.isDirty("taxPercent")}
-            onChange={(e) =>
+            onChange={(e) => {
+              setTaxRateText(e.target.value);
               form.setData(
                 "taxPercent",
                 Number((Number(e.target.value) / 100).toFixed(6)),
-              )
-            }
-            value={form.data.taxPercent * 100}
+              );
+            }}
+            value={taxRateText}
             currency={form.data.currency ?? "$"}
           />
           <Input
