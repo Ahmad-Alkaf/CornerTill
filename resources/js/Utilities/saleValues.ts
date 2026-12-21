@@ -19,16 +19,25 @@ export function saleProductName(detail: IBillDetail): string {
 
 /**
  * The three amounts of a sale summary, rounded to cents: the total without the
- * tax, the tax, and the total that the customer pays. The tax is the difference
- * of the two totals, so that the lines add up. A price that was entered with
- * the tax included is kept with 4 decimals (12.00 at 15% is 10.4348), so the
- * total without the tax can have parts of a cent.
+ * tax, the tax, and the total that the customer pays.
+ *
+ * A price that was entered with the tax included is kept with 4 decimals (12.00
+ * at 15% is 10.4348). The total without the tax is the sum of the line values
+ * that the receipt shows (each in cents), the total is the sum of the exact line
+ * values in cents, and the tax is the difference, so that the lines add up. With
+ * prices in cents the amounts are the same as before.
  */
 export function saleTotals(
-  subTotal: number,
+  lines: { price: number | null; quantity: number }[],
   taxPercent: number,
 ): { subTotal: number; tax: number; total: number } {
-  const total = Number((subTotal * (1 + taxPercent)).toFixed(2));
-  const net = Number(subTotal.toFixed(2));
-  return { subTotal: net, tax: Number((total - net).toFixed(2)), total };
+  const cents = (n: number) => Number(n.toFixed(2));
+  const subTotal = cents(
+    lines.reduce((sum, l) => sum + cents((l.price ?? 0) * l.quantity), 0),
+  );
+  const total = cents(
+    lines.reduce((sum, l) => sum + (l.price ?? 0) * l.quantity, 0) *
+      (1 + taxPercent),
+  );
+  return { subTotal, tax: cents(total - subTotal), total };
 }

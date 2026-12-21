@@ -15,7 +15,13 @@ export function subTotalOf(bill: ICreateBill): number {
 export default function TotalInfo({ bill }: { bill: ICreateBill }) {
   const taxPercent = useSaleTaxPercent(bill);
 
-  const totals = saleTotals(subTotalOf(bill), taxPercent);
+  const totals = saleTotals(
+    bill.bill_details.map((d) => ({
+      price: d.product.price,
+      quantity: d.quantity,
+    })),
+    taxPercent,
+  );
 
   const { t } = useTranslation();
   return (

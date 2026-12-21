@@ -15,19 +15,20 @@ export default function BillInfo({ bill }: { bill: IBill }) {
   if (!bill.business)
     throw new Error("Business expected to be defined got:" + bill.business);
 
-  const subTotalPrice = useMemo(
-    () =>
-      bill.bill_details.reduce(
-        (v, t) => v + (saleUnitPrice(t) ?? 0) * t.quantity,
-        0,
-      ),
-    [bill.bill_details],
-  );
-
   //The values of the sale, not the current values of the business.
   const taxPercent = bill.taxPercent ?? bill.business.taxPercent;
   const currency = bill.currency ?? bill.business.currency;
-  const totals = saleTotals(subTotalPrice, taxPercent);
+  const totals = useMemo(
+    () =>
+      saleTotals(
+        bill.bill_details.map((d) => ({
+          price: saleUnitPrice(d),
+          quantity: d.quantity,
+        })),
+        taxPercent,
+      ),
+    [bill.bill_details, taxPercent],
+  );
 
   const { t } = useTranslation();
 
