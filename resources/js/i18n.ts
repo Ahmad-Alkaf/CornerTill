@@ -71,6 +71,11 @@ function applyLanguageToHtml(lng: string) {
   document.documentElement.dir = i18n.dir(lang);
 }
 i18n.on("languageChanged", applyLanguageToHtml);
+// i18next saves a new language at the start of the change, but the page shows
+// it only when its file is loaded. An Inertia request in that time saves the
+// language that the page still shows (resources/js/app.tsx), so save the new
+// language again when the change is complete.
+i18n.on("languageChanged", (lng) => saveLanguage(i18n.resolvedLanguage ?? lng));
 // English is in the bundle, so init can finish before this line, and the
 // event above came too early. While another language still loads, init is not
 // finished (resolvedLanguage is the English fallback): keep the lang and dir
