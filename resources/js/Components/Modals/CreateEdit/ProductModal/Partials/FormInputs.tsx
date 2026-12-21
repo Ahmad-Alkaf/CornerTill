@@ -49,6 +49,9 @@ export default function FormInputs({
           id="price"
           label="Price"
           type="number"
+          //Without a step the browser accepts only whole numbers (step 1). The
+          //database keeps 2 decimals.
+          step="0.01"
           inputMode="decimal"
           autoComplete="off"
           name="price"
