@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 export default function BillDetailsTable({ bill }: { bill: IBill }) {
   const { t } = useTranslation();
   return (
-    <div className="relative h-full overflow-x-auto rounded-md shadow-sm">
+    <div className="relative h-full overflow-x-auto rounded-md shadow-sm print:overflow-visible">
       <table className="w-full table-auto text-sm ltr:text-left rtl:text-right sm:text-base print:text-xs">
         <thead>
           <tr className="bg-blue-gray-50 text-gray-800">

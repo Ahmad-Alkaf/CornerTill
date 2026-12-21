@@ -33,7 +33,7 @@ export default function BillInfo({ bill }: { bill: IBill }) {
 
   return (
     <div className="flex min-h-screen flex-col items-center pt-6 print:pt-0 sm:justify-center sm:pt-0">
-      <div className="mt-6 w-full overflow-hidden bg-white px-6 pb-2 pt-4 shadow-md print:mt-4 print:px-0 sm:max-w-md sm:rounded-lg">
+      <div className="mt-6 w-full overflow-hidden bg-white px-6 pb-2 pt-4 shadow-md print:mt-4 print:overflow-visible print:px-0 sm:max-w-md sm:rounded-lg">
         <section className="space-y-4">
           <header>
             <h1 className="mb-2 text-center text-xs tracking-wider">
@@ -101,7 +101,9 @@ export default function BillInfo({ bill }: { bill: IBill }) {
 
             {taxPercent !== 0 && (
               <KeyValue
-                k={`${t("VAT")} (${Number((taxPercent * 100).toFixed(2))}%)`}
+                k={t("VAT ({{percent}}%)", {
+                  percent: Number((taxPercent * 100).toFixed(2)),
+                })}
                 v={
                   <Num
                     amount={totals.tax}
