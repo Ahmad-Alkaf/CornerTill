@@ -9,6 +9,13 @@ import en from "../../public/locales/en/translation.json";
  * can index the Arabic page. The language of such a URL wins over the saved
  * choice, the same as on the server (SetLocale::PATH_LOCALES). Other URLs
  * have no language.
+ *
+ * A visit to /ar also saves Arabic as the choice (i18next saves the detected
+ * language in `caches`). This is on purpose: the links of the page (login,
+ * sign-up, logo) are Inertia visits that keep this language in the browser,
+ * so the server must read the same language from the cookie (validation and
+ * flash messages). A visitor from an Arabic search thus stays in Arabic; the
+ * EN/AR switch changes the choice.
  */
 export const HOME_URLS = { en: "/", ar: "/ar" } as const;
 
