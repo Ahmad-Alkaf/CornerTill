@@ -17,7 +17,12 @@ export default function FormInputs({
   modalAction: IModalAction<IProduct>;
 }) {
   const [priceIncludeTax, setPriceIncludeTax] = useState<boolean>(false);
-  const [inputPrice, setInputPrice] = useState<number | null>(form.data.price);
+  //A price that was entered with the tax included is kept without the tax, with
+  //4 decimals (12.00 at 15% is 10.4348). The field shows 2 decimals, the step of
+  //the field; the form sends the kept price until the price changes.
+  const [inputPrice, setInputPrice] = useState<number | null>(() =>
+    form.data.price == null ? null : Number(Number(form.data.price).toFixed(2)),
+  );
   const taxPercent = usePage<AuthPageProps>().props.auth.business.taxPercent;
 
   function numbering(n: number | string | null) {
