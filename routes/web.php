@@ -89,7 +89,13 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['guest'])->group(function () {
-    Route::get('/', function () {
+    // The home page has one URL for each language: / (English) and /ar
+    // (Arabic; SetLocale sets the language from the path). Search engines send
+    // no cookie and no Accept-Language, so only a separate URL lets them index
+    // the Arabic page. / still follows the cookie and Accept-Language of the
+    // visitor, with no redirect. The hreflang links of app.blade.php connect
+    // the two URLs.
+    $home = function () {
         return Inertia::render('Guest/Welcome/index', [
             'plansMaxRes' => config('constants.planResources'),
             'betaMaxRes' => config('constants.betaResources'),
@@ -101,8 +107,16 @@ Route::middleware(['guest'])->group(function () {
             // The same words as the <Head title> and the hero text of the page.
             'title' => __('Point of Sale App'),
             'description' => __('Point of sale for small shops. Inventory, barcode checkout, receipts, and a sales dashboard. In English and Arabic.'),
+            // The same URLs as the canonical links of the two pages.
+            'alternates' => [
+                'en' => url('/') . '/',
+                'ar' => route('home.ar'),
+                'x-default' => url('/') . '/',
+            ],
         ]]);
-    });
+    };
+    Route::get('/', $home);
+    Route::get('/ar', $home)->name('home.ar');
 });
 
 //Anyone
@@ -124,9 +138,10 @@ Route::get('/terms-and-conditions', function () {
 })->name('termsAndConditions');
 
 // The public pages for search engines. public/robots.txt points to this URL.
-// The language comes from a cookie, so each page has only one URL.
+// The home page has an Arabic URL; on the other pages the language comes from
+// a cookie, so each of them has only one URL.
 Route::get('/sitemap.xml', function () {
-    $urls = [url('/'), route('privacyPolicy'), route('termsAndConditions')];
+    $urls = [url('/'), route('home.ar'), route('privacyPolicy'), route('termsAndConditions')];
 
     $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n"
         .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";

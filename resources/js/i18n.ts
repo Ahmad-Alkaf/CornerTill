@@ -4,10 +4,39 @@ import Backend from "i18next-http-backend";
 import LanguageDetector from "i18next-browser-languagedetector";
 import en from "../../public/locales/en/translation.json";
 
+/**
+ * The home page has one URL for each language (/ and /ar), so search engines
+ * can index the Arabic page. The language of such a URL wins over the saved
+ * choice, the same as on the server (SetLocale::PATH_LOCALES). Other URLs
+ * have no language.
+ */
+export const HOME_URLS = { en: "/", ar: "/ar" } as const;
+
+function pathLanguage(pathname: string): string | undefined {
+  return pathname.replace(/\/+$/, "") === HOME_URLS.ar ? "ar" : undefined;
+}
+
+const languageDetector = new LanguageDetector();
+// Not "path": that is a built-in detector, and init() adds the built-in
+// detectors again, so a custom detector with the same name would be lost.
+languageDetector.addDetector({
+  name: "homeUrl",
+  lookup: () => pathLanguage(window.location.pathname),
+});
+
+/**
+ * Save the language for the next page load (the same localStorage key and
+ * cookie that i18n.changeLanguage writes), with no change to this page. Use
+ * it before a full page load to the URL of that language.
+ */
+export function saveLanguage(lng: string): void {
+  languageDetector.cacheUserLanguage(lng);
+}
+
 i18n
   .use(Backend)
   .use(initReactI18next)
-  .use(LanguageDetector)
+  .use(languageDetector)
   .init({
     // English is in the bundle (the English text is the key, so the file is
     // almost empty): an English page renders without a wait for a request
@@ -19,7 +48,8 @@ i18n
     supportedLngs: ["en", "ar"],
     load: "languageOnly", // "ar-SA" -> "ar"
     detection: {
-      order: ["localStorage", "cookie", "navigator"],
+      // "homeUrl": /ar is always Arabic (the detector above).
+      order: ["homeUrl", "localStorage", "cookie", "navigator"],
       caches: ["localStorage", "cookie"], // keep the user's language
     },
   });
