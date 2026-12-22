@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -72,15 +73,52 @@ class OneBillTest extends TestCase
         return (int) DB::table('products')->where('id', $product->id)->value('stock');
     }
 
-    public function test_the_same_cart_submitted_again_opens_the_saved_bill(): void
+    /** The page tells which bill the cart has: no "Successfully created" for a bill that was not made. */
+    #[DataProvider('payments')]
+    public function test_the_same_cart_submitted_again_shows_the_saved_bill(array $payment, bool $samePayment): void
     {
-        $url = route('bill.create', ['saved' => self::ID]);
-        $this->submit(3, ['newId' => self::ID])->assertSessionHasNoErrors()->assertRedirect($url);
-        $this->submit(3, ['newId' => self::ID])->assertSessionHasNoErrors()->assertRedirect($url)
-            ->assertSessionHas('createdUpdatedBillId', self::ID);
+        $this->submit(3, ['newId' => self::ID])->assertSessionHasNoErrors()
+            ->assertRedirect(route('bill.create', ['saved' => self::ID]))->assertSessionHas('success');
+        $this->get(route('bill.create', ['saved' => self::ID]))
+            ->assertInertia(fn (Assert $page) => $page->where('savedBefore', null)->etc());
+
+        // A new price does not change the bill that was saved.
+        $this->apple->update(['price' => 9]);
+        $this->travel(5)->minutes();
+        $url = route('bill.create', ['saved' => self::ID, 'again' => $samePayment ? 'same' : 'payment']);
+        $this->submit(3, $payment + ['newId' => self::ID])->assertSessionHasNoErrors()->assertRedirect($url)
+            ->assertSessionMissing('success');
+        $tax = 1 + Bill::sole()->taxPercent;
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('savedBefore.id', self::ID)
+            ->where('savedBefore.total', fn ($total) => abs($total - round(6 * $tax, 2)) < 0.001)
+            ->where('savedBefore.cashReceived', fn ($cash) => (float) $cash === 20.0)
+            ->where('savedBefore.created_at', '2026-06-15T12:00:00.000000Z')
+            ->where('savedBefore.samePayment', $samePayment)
+            ->etc());
 
         $this->assertSame(self::ID, Bill::sole()->id);
         $this->assertSame(97, $this->stock($this->apple));
+    }
+
+    public static function payments(): array
+    {
+        return [
+            'the same payment' => [[], true],
+            'digital' => [['cashReceived' => null], false],
+            'another cash amount' => [['cashReceived' => 20.5], false],
+        ];
+    }
+
+    public function test_the_page_shows_no_bill_of_another_business(): void
+    {
+        $this->submit(3, ['newId' => self::ID])->assertSessionHasNoErrors();
+        $other = User::factory()->create(['role' => 'Owner', 'email_verified_at' => now(), 'deleted_at' => null]);
+
+        $this->flushSession(); // it holds the password hash of the first user
+        foreach ([self::ID, [self::ID]] as $saved)
+            $this->actingAs($other)->get(route('bill.create', ['saved' => $saved, 'again' => 'same']))
+                ->assertOk()->assertInertia(fn (Assert $page) => $page->where('savedBefore', null)->etc());
     }
 
     public function test_the_answer_comes_also_when_the_saved_bill_was_the_last_one_of_the_plan(): void
@@ -89,7 +127,7 @@ class OneBillTest extends TestCase
         Gate::before(fn ($user, $ability) => $ability === 'store' ? false : null);
 
         $this->submit(3)->assertForbidden();
-        $this->submit(3, ['newId' => self::ID])->assertRedirect(route('bill.create', ['saved' => self::ID]));
+        $this->submit(3, ['newId' => self::ID])->assertRedirect(route('bill.create', ['saved' => self::ID, 'again' => 'same']));
     }
 
     #[DataProvider('changes')]
@@ -112,8 +150,7 @@ class OneBillTest extends TestCase
         return [
             'one more item' => [4, [], 0],
             'one more product' => [3, [], 1],
-            'another payment' => [3, ['cashReceived' => null], 0],
-            'another cash amount' => [3, ['cashReceived' => 20.5], 0],
+            'one more item and another payment' => [4, ['cashReceived' => null], 0],
         ];
     }
 
@@ -159,7 +196,7 @@ class OneBillTest extends TestCase
         });
 
         $this->submit(3, ['newId' => self::ID])->assertSessionHasNoErrors()
-            ->assertRedirect(route('bill.create', ['saved' => self::ID]));
+            ->assertRedirect(route('bill.create', ['saved' => self::ID, 'again' => 'same']));
         $this->assertSame(1, Bill::count());
         $this->assertSame(97, $this->stock($this->apple));
     }

@@ -71,6 +71,9 @@ export interface ICreateBill {
   /** ID of the bill that a Submit of this cart makes. A second Submit of the same
    * cart sends the same ID, so the server does not save it two times. */
   newId?: string;
+  /** Total of this cart at its last Submit. With the same total, the payment window
+   * keeps the payment that was submitted. */
+  submittedTotal?: number;
   cashReceived: number | null;
   bill_details: ICreateBillDetail[];
 }

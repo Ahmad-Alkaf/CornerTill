@@ -99,7 +99,26 @@ class BillController extends Controller
             'filter' => $request->only('search', 'barcode'),
             'bill' => $bill,
             'createdUpdatedBillId' => $createdUpdatedBillId,
+            'savedBefore' => $request->query('again') ? $this->savedBefore($request) : null,
         ]);
+    }
+
+    /**
+     * The bill that a cart already had when the cashier submitted it again (see
+     * answerForSavedBill()). The page shows it, because no new bill was made.
+     */
+    private function savedBefore(Request $request): ?array
+    {
+        $id = $request->query('saved');
+        $bill = is_string($id) ? $request->user()->business->bills()->with('bill_details')->find($id) : null;
+        return $bill ? [
+            'id' => $bill->id,
+            'total' => round($bill->bill_details->sum(fn ($line) => $line->price * $line->quantity) * (1 + $bill->taxPercent), 2),
+            'currency' => $bill->currency,
+            'cashReceived' => $bill->cashReceived,
+            'created_at' => $bill->created_at,
+            'samePayment' => $request->query('again') !== 'payment',
+        ] : null;
     }
 
     /**
@@ -223,9 +242,9 @@ class BillController extends Controller
     }
 
     /**
-     * An earlier request saved the bill of this cart. The same cart gets the same
-     * answer again. When the cashier changed the cart after that request, the bill
-     * does not have the change, so the page must show a message.
+     * An earlier request saved the bill of this cart. Nothing is saved now, and the
+     * page must tell it: the cashier can have changed the cart after that request, or
+     * the cart can be the one of the next customer, with the same items.
      */
     private function answerForSavedBill(Bill $bill, array $validated): RedirectResponse
     {
@@ -233,11 +252,14 @@ class BillController extends Controller
         $quantities = fn ($lines) => collect($lines)->groupBy('product_id')
             ->map(fn ($sameProduct) => (int) $sameProduct->sum('quantity'))->sortKeys()->all();
         $cash = fn ($amount) => $amount === null ? null : round((float) $amount, 2);
-        if (
-            $quantities($bill->bill_details) === $quantities($validated['bill_details'])
-            && $cash($bill->cashReceived) === $cash($validated['cashReceived'] ?? null)
-        )
-            return $this->answerWithBill($bill, $isUpdate);
+        $sameItems = $quantities($bill->bill_details) === $quantities($validated['bill_details']);
+        $samePayment = $cash($bill->cashReceived) === $cash($validated['cashReceived'] ?? null);
+        // The changes of an edited bill are in the saved bill.
+        if ($isUpdate && $sameItems && $samePayment)
+            return $this->answerWithBill($bill, true);
+        // In the URL, not in the session: a request of a second tab can use up the flash data.
+        if (!$isUpdate && $sameItems)
+            return to_route('bill.create', ['saved' => $bill->id, 'again' => $samePayment ? 'same' : 'payment']);
 
         $number = ['number' => '#' . substr($bill->id, -8)];
         $answer = ValidationException::withMessages([

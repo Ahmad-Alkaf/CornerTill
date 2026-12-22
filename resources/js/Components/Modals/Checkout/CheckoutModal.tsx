@@ -10,6 +10,8 @@ import { router, usePage } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
 import { keepCart } from "@/Utilities/keptCart";
 import ulid from "@/Utilities/ulid";
+import cartTotal from "@/Utilities/cartTotal";
+import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 
 export default function CheckoutModal({
   form,
@@ -20,6 +22,7 @@ export default function CheckoutModal({
   isShow: boolean;
   requestClose: () => void;
 }) {
+  const taxPercent = useSaleTaxPercent(form.data);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const page = usePage<AuthPageProps<{ createdUpdatedBillId?: string }>>().props;
   const businessId = page.auth.business.id;
@@ -74,6 +77,10 @@ export default function CheckoutModal({
       notConfirmed();
     });
 
+    form.setData(
+      "submittedTotal",
+      cartTotal(form.data.bill_details, taxPercent),
+    );
     form.post(route(`bill.store`), {
       //A new, empty cart after a sale. When the server refuses the bill, the cart
       //stays, so that the cashier can correct it.
@@ -96,6 +103,9 @@ export default function CheckoutModal({
         requestClose();
         form.clearErrors();
         form.reset();
+        //The cart had a bill already: the page tells it (SavedBeforeModal). Not the
+        //sound of a sale, because this Submit made no bill.
+        if (e.props.savedBefore) return;
         new Audio("/assets/Audio/checkout-21.mp3").play();
         printBillIfApplicable(billId);
       },
