@@ -56,8 +56,8 @@ export default function RowItem({
         />
       </td>
       <td title={bill_detail.product.price ? t("Tax included") : ""}>
-        {/* `ch` is a unit to measure the character `0` width relative to font family and size (e.g., `6ch` means width of `000000` (six zeros) ) */}
-        <span className="mx-1 inline-block w-[6ch]">
+        {/* At least the width of 6 digits (`6ch`), and wider for a large price (1,725,000). */}
+        <span className="mx-1 inline-block min-w-[6ch] whitespace-nowrap">
           {bill_detail.product.price == null ? (
             <span className="text-danger-600">{t("N/A")}</span>
           ) : (

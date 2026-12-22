@@ -11,7 +11,8 @@ export default function TaxRateInput({
   hideError,
   currency,
 }: {
-  value: number;
+  /** The text of the field, in percent (for example "7.5"). */
+  value: string;
   onChange: InputProps["onChange"];
   disabled: boolean;
   errorMsg: InputProps["errorMsg"];
@@ -19,6 +20,7 @@ export default function TaxRateInput({
   currency?: string; //when registering the <Num showCurrency /> component can't figure out the currency
 }) {
   const { t } = useTranslation();
+  const rate = Number(value) || 0;
   return (
     <Input
       id="taxPercent"
@@ -26,9 +28,13 @@ export default function TaxRateInput({
       className="mt-1 block w-full"
       max={100}
       min={0}
+      //Rates such as 7.5% exist. The business keeps 4 decimals of the
+      //fraction (0.0750), so the field takes 2 decimals of the percent.
+      step="0.01"
       type="number"
+      inputMode="decimal"
       icon={<span>%</span>}
-      value={value.toString()}
+      value={value}
       onChange={(e) => onChange?.(e)}
       disabled={disabled}
       required
@@ -37,7 +43,7 @@ export default function TaxRateInput({
       hint={
         <span className="text-start">
           <span className="font-semibold text-blue-gray-600">
-            <Num amount={value} />%
+            <Num amount={rate} />%
           </span>{" "}
           {t("tax on")}{" "}
           <span className="font-semibold text-blue-gray-600">
@@ -46,11 +52,7 @@ export default function TaxRateInput({
           </span>{" "}
           {t("is")}{" "}
           <span className="font-semibold text-blue-gray-600">
-            <Num
-              amount={(value / 100) * 100}
-              showCurrency={!!currency}
-              currency={currency}
-            />
+            <Num amount={rate} showCurrency={!!currency} currency={currency} />
           </span>
         </span>
       }

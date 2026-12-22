@@ -2,7 +2,7 @@ import { AuthPageProps, IBill } from "@/types";
 import BillOptions from "./BillOptions";
 import FromDate from "@/Utilities/FromDate";
 import Num from "@/Utilities/Num";
-import { saleUnitPrice } from "@/Utilities/saleValues";
+import { saleTotals, saleUnitPrice } from "@/Utilities/saleValues";
 import ID from "@/Utilities/ID";
 import { PropsWithChildren, useMemo, useState } from "react";
 import { usePage } from "@inertiajs/react";
@@ -18,15 +18,18 @@ export default function Product({ bill }: PropsProduct) {
   const currency = bill.currency ?? undefined;
   const loggedInId = auth.user.id;
 
-  const subTotalPrice = useMemo(
+  //The same amounts as the receipt.
+  const totals = useMemo(
     () =>
-      bill.bill_details.reduce(
-        (v, t) => v + (saleUnitPrice(t) ?? 0) * t.quantity,
-        0,
+      saleTotals(
+        bill.bill_details.map((d) => ({
+          price: saleUnitPrice(d),
+          quantity: d.quantity,
+        })),
+        taxPercent,
       ),
-    [bill.bill_details],
+    [bill.bill_details, taxPercent],
   );
-  const totalPrice = subTotalPrice * (1 + taxPercent);
 
   const [isCopy, setCopy] = useState<boolean>(false);
 
@@ -61,7 +64,7 @@ export default function Product({ bill }: PropsProduct) {
           className="text-secondary-700"
           showCurrency
           currency={currency}
-          amount={subTotalPrice}
+          amount={totals.subTotal}
         />
       </TD>
       <TD>
@@ -69,7 +72,7 @@ export default function Product({ bill }: PropsProduct) {
           className="text-primary-700"
           showCurrency
           currency={currency}
-          amount={totalPrice}
+          amount={totals.total}
         />
       </TD>
       <TD>
@@ -86,7 +89,7 @@ export default function Product({ bill }: PropsProduct) {
           className="text-indigo-700"
           showCurrency
           currency={currency}
-          amount={bill.cashReceived ? bill.cashReceived - totalPrice : null}
+          amount={bill.cashReceived ? bill.cashReceived - totals.total : null}
           noAmount=""
         />
       </TD>

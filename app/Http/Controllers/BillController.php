@@ -156,7 +156,7 @@ class BillController extends Controller
         });
 
         return to_route('bill.create')->with([
-            'success' => $oldBill ? 'Successfully updated' : 'Successfully created',
+            'success' => $oldBill ? __('Successfully updated') : __('Successfully created'),
             'createdUpdatedBillId' => $createdBill->id,
         ]);
     }
