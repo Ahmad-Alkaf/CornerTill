@@ -13,8 +13,8 @@ class BillDetailObserver
     {
         $product = $bill_detail->product;
         if (isset($product->stock)) {
-            $product->stock -= $bill_detail->quantity;
-            $product->save();
+            // In SQL, so that two sales at the same time both count.
+            $product->decrement('stock', $bill_detail->quantity);
         }
     }
 }

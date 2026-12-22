@@ -16,6 +16,22 @@ class UpdateProductRequest extends FormRequest
     }
 
     /**
+     * "Update Stock" sends `stockChange`, the number to add to the stock of this
+     * moment. The page can be older than the last sales, so a new total that the
+     * page calculated would undo them.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (!$this->filled('stockChange'))
+            return;
+        $change = filter_var($this->input('stockChange'), FILTER_VALIDATE_INT);
+        if ($change === false)
+            $this->merge(['stock' => $this->input('stockChange')]); // fails the integer rule
+        else if ($change !== 0)
+            $this->merge(['stock' => (int) $this->product->stock + $change]);
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
@@ -34,7 +50,8 @@ class UpdateProductRequest extends FormRequest
             'imageFile' => 'nullable|image|mimes:jpeg,jpg,png,apng,bmp,webp,gif|max:2048',
             //size of 2 MB at most
             'barcode' => 'nullable|string|max:16',
-            'stock' => 'nullable|integer|min:0|max:9999',
+            // More items sold than counted give a stock below 0: it can stay or go up.
+            'stock' => ['nullable', 'integer', 'min:' . min(0, (int) $this->product->stock), 'max:9999'],
             'img' => 'nullable|string|max:250',
             'description' => 'nullable|string|max:500',
         ];

@@ -44,8 +44,8 @@ class BillSaleValuesTest extends TestCase
         $payload = ['cashReceived' => null, 'bill_details' => $lines];
         if ($oldBillId) $payload['id'] = $oldBillId;
         $response = $this->actingAs($this->owner)->post(route('bill.store'), $payload);
-        $response->assertSessionHasNoErrors()->assertRedirect(route('bill.create'));
         $id = session('createdUpdatedBillId');
+        $response->assertSessionHasNoErrors()->assertRedirect(route('bill.create', ['saved' => $id]));
         $this->assertNotNull($id);
         return Bill::with('bill_details')->findOrFail($id);
     }

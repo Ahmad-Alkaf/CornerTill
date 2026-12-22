@@ -132,7 +132,10 @@ export default function HeaderNav({ user }: { user: IUser }) {
         }
       >
         <div className="space-y-1 pb-3 pt-2">
-          {ROUTES.map((r) => (
+          {/* A cashier has no dashboard and no business settings (the server refuses them). */}
+          {ROUTES.filter(
+            (v) => v.link !== "dashboard" || user.role !== "Cashier",
+          ).map((r) => (
             <ResponsiveNavLink
               key={r.link}
               href={route(r.link)}
@@ -157,9 +160,11 @@ export default function HeaderNav({ user }: { user: IUser }) {
             <ResponsiveNavLink href={route("profile.edit")}>
               {t("Profile")}
             </ResponsiveNavLink>
-            <ResponsiveNavLink href={route("business.edit")}>
-              {t("Business")}
-            </ResponsiveNavLink>
+            {user.role === "Owner" && (
+              <ResponsiveNavLink href={route("business.edit")}>
+                {t("Business")}
+              </ResponsiveNavLink>
+            )}
             <ResponsiveNavLink method="post" href={route("logout")} as="button">
               {t("Log Out")}
             </ResponsiveNavLink>

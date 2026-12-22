@@ -4,6 +4,7 @@ import TotalInfo from "@/Pages/Authenticated/Checkout/Partials/RightSide/Partial
 import Num from "@/Utilities/Num";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
 import { IBill, ICreateBill } from "@/types";
+import cartTotal, { cartKey } from "@/Utilities/cartTotal";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,31 +14,31 @@ export default function FormFields({
 }: {
   form: UseBetterForm<ICreateBill | IBill>;
 }) {
-  const [isDigitalPayment, setDigitalPayment] = useState<boolean>(false);
-  const [remaining, setRemaining] = useState<number>(0);
+  const isEdit = (form.data as Partial<IBill>).id !== undefined;
   const taxPercent = useSaleTaxPercent(form.data);
-
-  function subTotal(): number {
-    return form.data.bill_details.reduce(
-      (sum, t) => (t.product.price ?? 0) * t.quantity + sum,
-      0,
-    );
-  }
+  //An edited bill keeps its payment. So does a cart that was submitted and comes
+  //back (Cancel, a lost connection, a reload): the server can have saved it, and
+  //the same cart must be sent again.
+  const [keepPayment] = useState<boolean>(
+    isEdit ||
+      form.data.submittedCart === cartKey(form.data.bill_details, taxPercent),
+  );
+  //No cash: a digital payment.
+  const [isDigitalPayment, setDigitalPayment] = useState<boolean>(
+    keepPayment && form.data.cashReceived === null,
+  );
+  const [remaining, setRemaining] = useState<number>(0);
 
   function total(): number {
-    return subTotal() * (1 + taxPercent);
+    return cartTotal(form.data.bill_details, taxPercent);
   }
 
   const cashReceivedRef = useAutoSelectRef();
 
   useEffect(() => {
-    if (
-      //do not auto update remaining when bill is updating and has cashReceived
-      form.data.cashReceived !== null &&
-      typeof (form.data as IBill).id === "string"
-    )
-      setRemaining((form.data.cashReceived ?? 0) - total());
-    else form.setData("cashReceived", Number(total().toFixed(2)));
+    if (isDigitalPayment) return;
+    if (keepPayment) setRemaining((form.data.cashReceived ?? 0) - total());
+    else form.setData("cashReceived", total());
   }, []);
 
   const { t } = useTranslation();
@@ -102,16 +103,8 @@ export default function FormFields({
                 }, 100);
               }
               setDigitalPayment((v) => {
-                if (!isDigitalPayment) {
-                  if ((form.data as IBill).id === undefined)
-                    form.setData("cashReceived", null);
-
-                  setRemaining((form.data.cashReceived ?? 0) - total());
-                } else {
-                  if ((form.data as IBill).id === undefined)
-                    form.setData("cashReceived", total());
-                  setRemaining(0);
-                }
+                form.setData("cashReceived", v ? total() : null);
+                setRemaining(0);
                 return !v;
               });
             }}

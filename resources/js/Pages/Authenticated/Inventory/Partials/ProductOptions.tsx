@@ -27,8 +27,8 @@ export default function ProductOptions({
   return (
     // `invisible`, not `hidden`: with `display: none` (when the mouse leaves the
     // card, for example to a modal) the leave transition of the menu never ends,
-    // so the menu stays open.
-    <div className="invisible absolute end-2 top-2 group-hover:visible">
+    // so the menu stays open. A touch screen has no hover: always visible there.
+    <div className="invisible absolute end-2 top-2 group-hover:visible [@media(hover:none)]:visible">
       <Dropdown>
         <Dropdown.Trigger>
           <span className="inline-flex">
