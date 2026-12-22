@@ -206,7 +206,7 @@
     "Monthly Sales": "المبيعات الشهرية",
     "Total sales of current year (Tax included)": "إجمالي مبيعات العام الحالي (شامل الضريبة)",
     "Daily Bills": "الفواتير اليومية",
-    "Number of bills that were created each day of the current week": "عدد الفواتير التي تم إنشاؤها كل يوم من أيام الأسبوع الحالي",
+    "Number of bills that were created on each of the last 7 days": "عدد الفواتير التي تم إنشاؤها في كل يوم من آخر 7 أيام",
     "Cashiers Bills": "فواتير المحاسبين",
     "Number of bills that each account created in the past 24 hours": "عدد الفواتير التي أنشأها كل حساب خلال الـ 24 ساعة الماضية",
     "Jan": "يناير",
