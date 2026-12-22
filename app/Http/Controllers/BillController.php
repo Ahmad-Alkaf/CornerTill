@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Bill;
 use App\Models\Business;
+use App\Models\Product;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +65,7 @@ class BillController extends Controller
         // Only the copy for this page changes; the products are not saved.
         // A row that is not filled yet (productName NULL, see SaleValues) keeps the product values.
         foreach ($bill->bill_details as $detail) {
+            $this->addSoldStock($detail->product, $bill);
             if ($detail->productName === null)
                 continue;
             $detail->product->price = $detail->price;
@@ -84,6 +86,9 @@ class BillController extends Controller
         $products = $request->user()->business->products()->latest()
             ->filter($request->only('search', 'barcode'))
             ->paginate(30)->appends($request->all());
+        if ($bill)
+            foreach ($products as $product)
+                $this->addSoldStock($product, $bill);
         $createdUpdatedBillId = Session::get('createdUpdatedBillId');
         return Inertia::render('Authenticated/Checkout/index', [
             'products' => $products,
@@ -91,6 +96,20 @@ class BillController extends Controller
             'bill' => $bill,
             'createdUpdatedBillId' => $createdUpdatedBillId,
         ]);
+    }
+
+    /**
+     * The stock that an edited bill can use: the stock now plus the quantity that
+     * the bill already took (store() gives it back). Without it, the page refused
+     * to put back an item that the cashier removed. A stock below 0 (more items sold
+     * than counted) counts as 0, so the bill can always keep its own quantity.
+     * Only the copy for the page changes.
+     */
+    private function addSoldStock(Product $product, Bill $bill): void
+    {
+        $sold = $bill->bill_details->where('product_id', $product->id)->sum('quantity');
+        if ($product->stock !== null && $sold > 0)
+            $product->stock = max($product->stock, 0) + $sold;
     }
 
     /**

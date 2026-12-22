@@ -13,7 +13,11 @@ export default function FormFields({
 }: {
   form: UseBetterForm<ICreateBill | IBill>;
 }) {
-  const [isDigitalPayment, setDigitalPayment] = useState<boolean>(false);
+  const isEdit = (form.data as Partial<IBill>).id !== undefined;
+  //A bill that was paid digitally (no cash) stays so when it is edited.
+  const [isDigitalPayment, setDigitalPayment] = useState<boolean>(
+    isEdit && form.data.cashReceived === null,
+  );
   const [remaining, setRemaining] = useState<number>(0);
   const taxPercent = useSaleTaxPercent(form.data);
 
@@ -24,20 +28,18 @@ export default function FormFields({
     );
   }
 
+  /** In cents, as the page shows it. */
   function total(): number {
-    return subTotal() * (1 + taxPercent);
+    return Number((subTotal() * (1 + taxPercent)).toFixed(2));
   }
 
   const cashReceivedRef = useAutoSelectRef();
 
   useEffect(() => {
-    if (
-      //do not auto update remaining when bill is updating and has cashReceived
-      form.data.cashReceived !== null &&
-      typeof (form.data as IBill).id === "string"
-    )
-      setRemaining((form.data.cashReceived ?? 0) - total());
-    else form.setData("cashReceived", Number(total().toFixed(2)));
+    if (isDigitalPayment) return;
+    //do not auto update remaining when bill is updating and has cashReceived
+    if (isEdit) setRemaining((form.data.cashReceived ?? 0) - total());
+    else form.setData("cashReceived", total());
   }, []);
 
   const { t } = useTranslation();
@@ -102,16 +104,8 @@ export default function FormFields({
                 }, 100);
               }
               setDigitalPayment((v) => {
-                if (!isDigitalPayment) {
-                  if ((form.data as IBill).id === undefined)
-                    form.setData("cashReceived", null);
-
-                  setRemaining((form.data.cashReceived ?? 0) - total());
-                } else {
-                  if ((form.data as IBill).id === undefined)
-                    form.setData("cashReceived", total());
-                  setRemaining(0);
-                }
+                form.setData("cashReceived", v ? total() : null);
+                setRemaining(0);
                 return !v;
               });
             }}
