@@ -28,7 +28,7 @@ class InviteAccountToBusiness extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'You are invited to join ' . $this->owner->business->name . '!',
+            subject: __('You are invited to join :business!', ['business' => $this->owner->business->name]),
         );
     }
 

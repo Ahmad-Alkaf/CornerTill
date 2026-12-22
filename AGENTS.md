@@ -26,6 +26,7 @@ English and Arabic (right to left). README, "Language", has the rules for the la
 ## Checks
 
 - `npm run build` (`tsc`, then `vite build`). There is no lint script.
+- `npm test` (Node test runner, `tests/js/`): the amounts of the receipt (`resources/js/Utilities/saleValues.ts`).
 - `php artisan test` (PHPUnit, `tests/Feature/`). The devbox has no PHP: run the tests in Docker with the `php-base` stage of the `Dockerfile` (PHP 8.4, the same as CI):
 
   ```shell

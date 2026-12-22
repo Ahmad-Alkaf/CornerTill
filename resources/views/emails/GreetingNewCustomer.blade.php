@@ -1,10 +1,10 @@
 @component('mail::message')
-# Welcome to **CornerTill**!
+# {{ __('Welcome to **CornerTill**!') }}
 
-Thank you for creating your account at CornerTill.
+{{ __('Thank you for creating your account at CornerTill.') }}
 
-If you have any questions regarding your account, click **'Reply'** in your email client and we'll be only too happy to help.
+{{ __("If you have any questions regarding your account, click **'Reply'** in your email client and we'll be only too happy to help.") }}
 
-Thanks,<br>
-CornerTill
+{{ __('Thanks,') }}<br>
+{{ __('CornerTill') }}
 @endcomponent

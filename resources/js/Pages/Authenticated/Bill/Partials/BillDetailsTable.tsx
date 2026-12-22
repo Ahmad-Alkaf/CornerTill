@@ -1,10 +1,23 @@
 import { IBill } from "@/types";
-import React from "react";
+import { saleLineAmounts, saleUnitPrice } from "@/Utilities/saleValues";
+import React, { useMemo } from "react";
 import BillDetailRow from "./BillDetailRow";
 import { useTranslation } from "react-i18next";
 
 export default function BillDetailsTable({ bill }: { bill: IBill }) {
   const { t } = useTranslation();
+  const taxPercent = bill.taxPercent ?? bill.business?.taxPercent ?? 0;
+  const amounts = useMemo(
+    () =>
+      saleLineAmounts(
+        bill.bill_details.map((d) => ({
+          price: saleUnitPrice(d),
+          quantity: d.quantity,
+        })),
+        taxPercent,
+      ),
+    [bill.bill_details, taxPercent],
+  );
   return (
     <div className="relative h-full overflow-x-auto rounded-md shadow-sm print:overflow-visible">
       <table className="w-full table-auto text-sm ltr:text-left rtl:text-right sm:text-base print:text-xs">
@@ -31,12 +44,8 @@ export default function BillDetailsTable({ bill }: { bill: IBill }) {
           </tr>
         </thead>
         <tbody>
-          {bill.bill_details.map((t) => (
-            <BillDetailRow
-              key={t.id}
-              transaction={t}
-              taxPercent={bill.taxPercent ?? bill.business?.taxPercent ?? 0}
-            />
+          {bill.bill_details.map((d, i) => (
+            <BillDetailRow key={d.id} transaction={d} amounts={amounts[i]} />
           ))}
         </tbody>
       </table>

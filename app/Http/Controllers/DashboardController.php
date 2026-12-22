@@ -127,9 +127,9 @@ class DashboardController extends Controller
         return ([$salesToday, $increasePercentage]);
     }
 
-    /**Calculate number of bills for each day of the current week.
+    /**Calculate number of bills for each of the last 7 days.
      * Ex: returns [1, 23, 34, 45, 55, 61, 7] where last number (7) is the current day, 61 is yesterday...
-     * The result should end with current week day.
+     * The result ends with the current day.
      * The sum of the array will be total number of bills created within last 7 days.
      */
     private function calcBillsDailyCount(): array
