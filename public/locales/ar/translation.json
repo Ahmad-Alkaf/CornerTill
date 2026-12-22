@@ -8,7 +8,7 @@
     "Corner":"كورنر",
     "POS": "POS",
     "Quantity": "الكمية",
-    "Single item price (Tax included)": "سعر الوحدة (شامل الضريبة)",
+    "Single item price (Tax not included)": "سعر الوحدة (غير شامل الضريبة)",
     "Total items price (Tax not included)": "إجمالي سعر الأصناف (غير شامل الضريبة)",
     "Total items tax price": "إجمالي ضريبة الأصناف",
     "Total items price (Tax included)": "إجمالي سعر الأصناف (شامل الضريبة)",

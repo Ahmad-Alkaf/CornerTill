@@ -23,7 +23,8 @@ export default function BillDetailRow({
   return (
     <>
       <tr className="h-10 max-h-10 border-x border-t">
-        <td className="flex h-10 w-14 items-center justify-center">
+        {/* The image is not printed, so its column needs no width there. */}
+        <td className="flex h-10 w-14 items-center justify-center print:w-0">
           {transaction.product.img && (
             <img
               className="max-w-14 max-h-10 print:hidden"
@@ -47,7 +48,7 @@ export default function BillDetailRow({
             {/* </div> */}
           </div>
         </td>
-        <td title={t("Single item price (Tax included)")}>
+        <td title={t("Single item price (Tax not included)")}>
           <span className="mx-1 inline-block whitespace-nowrap">
             <Num
               className="font-semibold text-indigo-700"

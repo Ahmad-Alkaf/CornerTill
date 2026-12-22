@@ -71,10 +71,10 @@ export default function BillInfo({ bill }: { bill: IBill }) {
               k={t("Date")}
               v={
                 <span>
-                  {new Date(bill.updated_at).toLocaleDateString("en-ca")}
+                  {new Date(bill.created_at).toLocaleDateString("en-ca")}
                   <span className="print:hidden">
                     {" "}
-                    ({<FromDate date={bill.updated_at} />})
+                    ({<FromDate date={bill.created_at} />})
                   </span>
                 </span>
               }
