@@ -66,7 +66,7 @@ export default function Num({
       ""
     );
 
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   if (amount === null) number = (noAmount ? t(noAmount) : noAmount) ?? t("N/A");
   else if (compact && amount !== 0) {
     let formatter = new Intl.NumberFormat(NUMBER_LOCALE, {
@@ -81,6 +81,11 @@ export default function Num({
     if (Object.is(amount, -0)) number = "0";
     else number = amount.toLocaleString(NUMBER_LOCALE);
   }
+
+  //In Arabic a minus sign without a letter before it moves to the other side of
+  //the number (5-). The left-to-right mark (U+200E) keeps it on the left (-5).
+  if (amount !== null && number.startsWith("-") && i18n.dir() === "rtl")
+    number = "\u200e" + number;
 
   return (
     <span className={className}>

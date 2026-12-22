@@ -1,6 +1,7 @@
 import defaultTheme from 'tailwindcss/defaultTheme';
 import forms from '@tailwindcss/forms';
 import withMT from '@material-tailwind/react/utils/withMT';
+import plugin from 'tailwindcss/plugin';
 
 const riyalSign = '"CornerTill Riyal Sign"';
 
@@ -102,5 +103,13 @@ export default withMT({
     },
   },
 
-  plugins: [forms],
+  plugins: [
+    forms,
+    // Receipt paper that is too narrow for the table of the products: 58 mm paper,
+    // or 80 mm paper with the default margins of the browser (60 mm stay).
+    // 80 mm paper with small margins (72 mm or more) keeps the table.
+    plugin(({ addVariant }) =>
+      addVariant('print-narrow', '@media print and (max-width: 66mm)'),
+    ),
+  ],
 });
