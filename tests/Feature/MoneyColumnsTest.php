@@ -46,7 +46,7 @@ class MoneyColumnsTest extends TestCase
                 'bill_details' => [['product_id' => $product->id, 'quantity' => 1]],
             ])
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('bill.create'));
+            ->assertRedirect(route('bill.create', ['saved' => session('createdUpdatedBillId')]));
 
         return Bill::with('bill_details')->findOrFail(session('createdUpdatedBillId'));
     }

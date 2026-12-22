@@ -5,8 +5,10 @@ import FormFields from "./Partials/FormFields";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
 import PrimaryMaterialBtn from "@/Components/Buttons/Material/PrimaryMaterialBtn";
 import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
+import axios from "axios";
 import { router, usePage } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
+import { keepCart } from "@/Utilities/keptCart";
 
 export default function CheckoutModal({
   form,
@@ -18,6 +20,10 @@ export default function CheckoutModal({
   requestClose: () => void;
 }) {
   const linkRef = useRef<HTMLAnchorElement>(null);
+  const page = usePage<AuthPageProps<{ createdUpdatedBillId?: string }>>().props;
+  const businessId = page.auth.business.id;
+  //The bill of the last sale can still be in the URL of this page.
+  const lastBillId = page.createdUpdatedBillId;
   function printBillIfApplicable(billId: string) {
     const isApplicable = JSON.parse(
       localStorage.getItem("printOnSubmit") ?? "true",
@@ -38,22 +44,63 @@ export default function CheckoutModal({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
 
+    const notConfirmed = () =>
+      alert(
+        t(
+          "The server did not confirm this bill. Look for it on the Bills page before you submit it again.",
+        ),
+      );
+    //The sign-in had ended, and the assets changed (a new version of the app): Inertia
+    //loads the login page again with a full page load, and `onSuccess` does not run.
+    const loginReload = axios.interceptors.response.use(undefined, (error) => {
+      const location = error.response?.headers["x-inertia-location"];
+      if (
+        location &&
+        new URL(location, window.location.href).pathname ===
+          new URL(route("login"), window.location.href).pathname
+      )
+        keepCart(form.data, businessId);
+      throw error;
+    });
+    //No answer (for example the connection was lost): the server can have saved the bill.
+    const stopListening = router.on("exception", ({ detail: { exception } }) => {
+      if (axios.isAxiosError(exception) && !exception.response) notConfirmed();
+    });
+
     form.post(route(`bill.store`), {
-      preserveState: false,
+      //A new, empty cart after a sale. When the server refuses the bill, the cart
+      //stays, so that the cashier can correct it.
+      preserveState: "errors",
       preserveScroll: false,
       //Replace this history entry: Back after a sale (or a bill update) must not
       //bring back the paid cart, which could be submitted again.
       replace: true,
       onSuccess: (e) => {
+        //A saved bill always has its ID in the URL of the next page. No new ID: the
+        //sale is not saved, so keep the cart, with no sound of a sale and no receipt.
+        const billId = e.props.createdUpdatedBillId as string | undefined;
+        if (!billId || billId === lastBillId) {
+          keepCart(form.data, businessId);
+          //The login page explains itself. The checkout page without an error does not.
+          if (e.component === "Authenticated/Checkout/index") notConfirmed();
+          return;
+        }
         requestClose();
         form.clearErrors();
         form.reset();
         new Audio("/assets/Audio/checkout-21.mp3").play();
-        printBillIfApplicable(e.props.createdUpdatedBillId);
+        printBillIfApplicable(billId);
       },
       onError: (e) => {
         console.error(e);
-        if (e?.serverError) alert(e.serverError);
+        //The form shows only the error of Cash Received.
+        const { cashReceived, ...others } = e as Record<string, string>;
+        const message = others.serverError ?? Object.values(others)[0];
+        if (message) alert(message);
+      },
+      onFinish: () => {
+        axios.interceptors.response.eject(loginReload);
+        stopListening();
       },
     });
   }

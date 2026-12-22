@@ -26,7 +26,8 @@ class StoreBillRequest extends FormRequest
             'cashReceived' => 'nullable|decimal:0,8|min:0|max:999999999',
             'bill_details' => 'required|array|min:1',
             'bill_details.*.quantity' => 'required|integer|min:0|max:9999',
-            'bill_details.*.product_id'=> 'required|exists:products,id',
+            // BillController::store finds the products and has a clear message for a missing one.
+            'bill_details.*.product_id' => 'required|string',
         ];
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Bill;
 use App\Models\Business;
+use App\Models\Product;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -64,6 +65,7 @@ class BillController extends Controller
         // Only the copy for this page changes; the products are not saved.
         // A row that is not filled yet (productName NULL, see SaleValues) keeps the product values.
         foreach ($bill->bill_details as $detail) {
+            $this->addSoldStock($detail->product, $bill);
             if ($detail->productName === null)
                 continue;
             $detail->product->price = $detail->price;
@@ -84,13 +86,32 @@ class BillController extends Controller
         $products = $request->user()->business->products()->latest()
             ->filter($request->only('search', 'barcode'))
             ->paginate(30)->appends($request->all());
-        $createdUpdatedBillId = Session::get('createdUpdatedBillId');
+        if ($bill)
+            foreach ($products as $product)
+                $this->addSoldStock($product, $bill);
+        // The URL (see store()) and not only the session: a request of a second tab can
+        // use up the flash data before this page reads it.
+        $createdUpdatedBillId = $request->query('saved') ?? Session::get('createdUpdatedBillId');
         return Inertia::render('Authenticated/Checkout/index', [
             'products' => $products,
             'filter' => $request->only('search', 'barcode'),
             'bill' => $bill,
             'createdUpdatedBillId' => $createdUpdatedBillId,
         ]);
+    }
+
+    /**
+     * The stock that an edited bill can use: the stock now plus the quantity that
+     * the bill already took (store() gives it back). Without it, the page refused
+     * to put back an item that the cashier removed. A stock below 0 (more items sold
+     * than counted) counts as 0, so the bill can always keep its own quantity.
+     * Only the copy for the page changes.
+     */
+    private function addSoldStock(Product $product, Bill $bill): void
+    {
+        $sold = $bill->bill_details->where('product_id', $product->id)->sum('quantity');
+        if ($product->stock !== null && $sold > 0)
+            $product->stock = max($product->stock, 0) + $sold;
     }
 
     /**
@@ -137,7 +158,12 @@ class BillController extends Controller
             ];
         }
 
-        $createdBill = DB::transaction(function () use ($validated, $user, $business, $oldBill, $billDetails) {
+        $stockIds = $productIds->merge($oldLines->keys())->unique();
+        $createdBill = DB::transaction(function () use ($validated, $user, $business, $oldBill, $billDetails, $stockIds) {
+            // Lock the products first and in one sequence: two sales of the same product at
+            // the same time wait for each other. Without it, one of them ended in a deadlock.
+            Product::whereIn('id', $stockIds)->orderBy('id')->lockForUpdate()->get(['id']);
+
             $bill = new Bill([
                 'cashReceived' => $validated['cashReceived'] ?? null,
                 'taxPercent' => $oldBill?->taxPercent ?? $business->taxPercent,
@@ -155,7 +181,8 @@ class BillController extends Controller
             return $bill;
         });
 
-        return to_route('bill.create')->with([
+        // The page keeps the cart when it gets no ID, so the ID must always arrive.
+        return to_route('bill.create', ['saved' => $createdBill->id])->with([
             'success' => $oldBill ? __('Successfully updated') : __('Successfully created'),
             'createdUpdatedBillId' => $createdBill->id,
         ]);
