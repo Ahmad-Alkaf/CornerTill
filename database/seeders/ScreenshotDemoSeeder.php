@@ -101,8 +101,6 @@ class ScreenshotDemoSeeder extends Seeder
             $daysAgo = 6 - $k;
             $day = $today->copy()->subDays($daysAgo);
             $times = $this->timesInDay($day, $count, $daysAgo === 0 ? $now->copy()->subMinutes(30) : null, $now);
-            if ($daysAgo === 6) // the 7-day window starts 6 days ago at this hour
-                $times = array_map(fn ($t) => $t->copy()->max($now->copy()->subDays(6)->addHours(1))->min($day->copy()->setTime(23, 50)), $times);
             $dayTarget = match ($daysAgo) { 0 => self::SALES_TODAY, 1 => self::SALES_YESTERDAY, default => 700 * $count };
             $dayReal = 0;
             foreach ($this->split($dayTarget, $count) as $j => $amount) {
@@ -114,8 +112,9 @@ class ScreenshotDemoSeeder extends Seeder
             }
         }
 
-        // Previous week (63 bills), between 13 and 7 days ago.
-        $lastWeekStart = $now->copy()->subDays(13)->addHours(1);
+        // Previous week (63 bills): from midnight 13 days ago to this hour 7 days ago,
+        // the window that the dashboard compares with.
+        $lastWeekStart = $today->copy()->subDays(13);
         $lastWeekEnd = $now->copy()->subDays(7)->subHours(1);
         $lastWeekTotal = 0;
         foreach ($this->split(700 * self::BILLS_LAST_WEEK, self::BILLS_LAST_WEEK) as $amount) {
@@ -125,13 +124,13 @@ class ScreenshotDemoSeeder extends Seeder
 
         // Older bills fill each month up to its monthly total. They stay before the
         // previous week, so the weekly and daily numbers do not change. When the current
-        // month started after that (about days 7 to 14 of the month), its fill goes in the day
-        // between the two weekly windows, which no dashboard card counts. It uses the last
-        // 2 hours of that day: the windows move forward with the clock, so these bills stay
-        // out of both windows for about 20 hours. In the first days of a month the current
+        // month started after that (days 8 to 14 of the month), its fill goes in the rest of
+        // the day 7 days ago, after this hour, which no dashboard card counts. It uses the
+        // last 2 hours of that day: the window of the previous week grows with the clock, so
+        // these bills stay out of it until 22:00. In the first 7 days of a month the current
         // month gets no fill.
-        $gapStart = $now->copy()->subDays(6)->subHours(3);
-        $gapEnd = $now->copy()->subDays(6)->subHours(1);
+        $gapStart = $today->copy()->subDays(7)->setTime(22, 0)->max($now->copy()->subDays(7)->addMinutes(5));
+        $gapEnd = $today->copy()->subDays(7)->setTime(23, 59);
         $monthTotals = $this->monthTotalsSoFar();
         foreach (self::MONTHLY_SALES as $m => $target) {
             $monthStart = $now->copy()->startOfMonth()->subMonths(11 - $m);
