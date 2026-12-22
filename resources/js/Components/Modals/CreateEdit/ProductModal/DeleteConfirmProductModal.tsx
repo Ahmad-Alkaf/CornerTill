@@ -37,6 +37,8 @@ export default function DeleteConfirmProductModal({
               router.delete(route("product.destroy", product.id), {
                 preserveScroll: true,
                 preserveState: true,
+                //A product with bills is not deleted: the button works again.
+                onFinish: () => setDeleteProgress(false),
                 onError: (e) => {
                   if (e.serverError) alert(e.serverError);
                 },
