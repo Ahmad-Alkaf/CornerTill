@@ -1,6 +1,6 @@
 <!DOCTYPE html
     PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
-<html xmlns="http://www.w3.org/1999/xhtml">
+<html xmlns="http://www.w3.org/1999/xhtml" lang="{{ str_replace('_', '-', app()->getLocale()) }}" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}">
 
 <head>
     <title>{{ config('app.name') }}</title>
@@ -29,7 +29,8 @@
 
 <body>
 
-    <table class="wrapper" width="100%" cellpadding="0" cellspacing="0" role="presentation">
+    {{-- The direction again: some email clients remove the <html> tag. --}}
+    <table class="wrapper" dir="{{ app()->getLocale() === 'ar' ? 'rtl' : 'ltr' }}" width="100%" cellpadding="0" cellspacing="0" role="presentation">
         <tr>
             <td align="center">
                 <table class="content" width="100%" cellpadding="0" cellspacing="0" role="presentation">
@@ -39,7 +40,7 @@
                     <tr>
                         <td class="body" width="100%" cellpadding="0" cellspacing="0"
                             style="border: hidden !important;">
-                            <table class="inner-body" align="center" width="570" cellpadding="0" cellspacing="0"
+                            <table class="inner-body{{ app()->getLocale() === 'ar' ? ' rtl' : '' }}" align="center" width="570" cellpadding="0" cellspacing="0"
                                 role="presentation">
                                 <!-- Body content -->
                                 <tr>
