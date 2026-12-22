@@ -9,6 +9,9 @@ import axios from "axios";
 import { router, usePage } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
 import { keepCart } from "@/Utilities/keptCart";
+import ulid from "@/Utilities/ulid";
+import { cartKey } from "@/Utilities/cartTotal";
+import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 
 export default function CheckoutModal({
   form,
@@ -19,6 +22,7 @@ export default function CheckoutModal({
   isShow: boolean;
   requestClose: () => void;
 }) {
+  const taxPercent = useSaleTaxPercent(form.data);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const page = usePage<AuthPageProps<{ createdUpdatedBillId?: string }>>().props;
   const businessId = page.auth.business.id;
@@ -47,7 +51,7 @@ export default function CheckoutModal({
     const notConfirmed = () =>
       alert(
         t(
-          "The server did not confirm this bill. Look for it on the Bills page before you submit it again.",
+          "The server did not confirm this bill. It can be saved already. Submit the same cart again (it is not saved two times), or look for the bill on the Bills page.",
         ),
       );
     //The sign-in had ended, and the assets changed (a new version of the app): Inertia
@@ -66,7 +70,17 @@ export default function CheckoutModal({
     const stopListening = router.on("exception", ({ detail: { exception } }) => {
       if (axios.isAxiosError(exception) && !exception.response) notConfirmed();
     });
+    //An error page, for example 502 or 504 of a proxy: also not an answer of the app.
+    const stopListeningInvalid = router.on("invalid", (event) => {
+      if (event.detail.response.status < 500) return;
+      event.preventDefault();
+      notConfirmed();
+    });
 
+    form.setData(
+      "submittedCart",
+      cartKey(form.data.bill_details, taxPercent),
+    );
     form.post(route(`bill.store`), {
       //A new, empty cart after a sale. When the server refuses the bill, the cart
       //stays, so that the cashier can correct it.
@@ -78,8 +92,9 @@ export default function CheckoutModal({
       onSuccess: (e) => {
         //A saved bill always has its ID in the URL of the next page. No new ID: the
         //sale is not saved, so keep the cart, with no sound of a sale and no receipt.
+        //(After a lost answer and a reload, this page can already have the ID of the cart.)
         const billId = e.props.createdUpdatedBillId as string | undefined;
-        if (!billId || billId === lastBillId) {
+        if (!billId || (billId === lastBillId && billId !== form.data.newId)) {
           keepCart(form.data, businessId);
           //The login page explains itself. The checkout page without an error does not.
           if (e.component === "Authenticated/Checkout/index") notConfirmed();
@@ -88,19 +103,28 @@ export default function CheckoutModal({
         requestClose();
         form.clearErrors();
         form.reset();
+        //The cart had a bill already: the page tells it (SavedBeforeModal). Not the
+        //sound of a sale, because this Submit made no bill.
+        if (e.props.savedBefore) return;
         new Audio("/assets/Audio/checkout-21.mp3").play();
         printBillIfApplicable(billId);
       },
       onError: (e) => {
         console.error(e);
         //The form shows only the error of Cash Received.
-        const { cashReceived, ...others } = e as Record<string, string>;
+        const { cashReceived, newId, ...others } = e as Record<string, string>;
+        //The ID has a bill already: the next Submit makes one more bill. (For an
+        //edited bill, the server opens the Bills page.)
+        if (newId) form.setData("newId", ulid());
         const message = others.serverError ?? Object.values(others)[0];
         if (message) alert(message);
       },
+      //The request was sent: the server can save the bill also after a Cancel.
+      onCancel: notConfirmed,
       onFinish: () => {
         axios.interceptors.response.eject(loginReload);
         stopListening();
+        stopListeningInvalid();
       },
     });
   }

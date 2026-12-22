@@ -23,6 +23,10 @@ class StoreBillRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'id' => 'nullable|string', // the bill that this request edits
+            // The ID that the page made for the new bill (a ULID, lower case as our IDs).
+            // A page of an older version does not send it.
+            'newId' => ['nullable', 'string', 'regex:/\A[0-7][0-9a-hjkmnp-tv-z]{25}\z/'],
             'cashReceived' => 'nullable|decimal:0,8|min:0|max:999999999',
             'bill_details' => 'required|array|min:1',
             'bill_details.*.quantity' => 'required|integer|min:0|max:9999',

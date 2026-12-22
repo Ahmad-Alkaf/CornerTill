@@ -4,6 +4,7 @@ import TotalInfo from "@/Pages/Authenticated/Checkout/Partials/RightSide/Partial
 import Num from "@/Utilities/Num";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
 import { IBill, ICreateBill } from "@/types";
+import cartTotal, { cartKey } from "@/Utilities/cartTotal";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,31 +15,29 @@ export default function FormFields({
   form: UseBetterForm<ICreateBill | IBill>;
 }) {
   const isEdit = (form.data as Partial<IBill>).id !== undefined;
-  //A bill that was paid digitally (no cash) stays so when it is edited.
+  const taxPercent = useSaleTaxPercent(form.data);
+  //An edited bill keeps its payment. So does a cart that was submitted and comes
+  //back (Cancel, a lost connection, a reload): the server can have saved it, and
+  //the same cart must be sent again.
+  const [keepPayment] = useState<boolean>(
+    isEdit ||
+      form.data.submittedCart === cartKey(form.data.bill_details, taxPercent),
+  );
+  //No cash: a digital payment.
   const [isDigitalPayment, setDigitalPayment] = useState<boolean>(
-    isEdit && form.data.cashReceived === null,
+    keepPayment && form.data.cashReceived === null,
   );
   const [remaining, setRemaining] = useState<number>(0);
-  const taxPercent = useSaleTaxPercent(form.data);
 
-  function subTotal(): number {
-    return form.data.bill_details.reduce(
-      (sum, t) => (t.product.price ?? 0) * t.quantity + sum,
-      0,
-    );
-  }
-
-  /** In cents, as the page shows it. */
   function total(): number {
-    return Number((subTotal() * (1 + taxPercent)).toFixed(2));
+    return cartTotal(form.data.bill_details, taxPercent);
   }
 
   const cashReceivedRef = useAutoSelectRef();
 
   useEffect(() => {
     if (isDigitalPayment) return;
-    //do not auto update remaining when bill is updating and has cashReceived
-    if (isEdit) setRemaining((form.data.cashReceived ?? 0) - total());
+    if (keepPayment) setRemaining((form.data.cashReceived ?? 0) - total());
     else form.setData("cashReceived", total());
   }, []);
 

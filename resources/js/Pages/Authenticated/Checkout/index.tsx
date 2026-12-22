@@ -18,6 +18,10 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import axios from "axios";
 import { forgetKeptCart, readKeptCart } from "@/Utilities/keptCart";
+import ulid from "@/Utilities/ulid";
+import SavedBeforeModal, {
+  ISavedBefore,
+} from "@/Components/Modals/Checkout/SavedBeforeModal";
 import { useTranslation } from "react-i18next";
 
 export interface BillOperations {
@@ -36,10 +40,13 @@ export default function Checkout({
   auth,
   products: paginateProducts,
   bill,
+  savedBefore,
 }: AuthPageProps<{
   products: ILaravelPaginate<IProduct>;
   filter: IFilterBill;
   bill?: IBill;
+  /** The cart of the last Submit already had this bill. */
+  savedBefore?: ISavedBefore | null;
 }>) {
   const beepAudio = new Audio("/assets/Audio/beep-29.mp3");
   const [pendingScans, setPendingScans] = useState(0);
@@ -65,6 +72,15 @@ export default function Checkout({
       },
     bill ? "checkout:" + bill.id : "checkout",
   );
+
+  //The ID of the bill that Submit makes. It stays with the cart, also after a reload.
+  //An empty cart of a new bill is a new checkout, so it gets a new ID.
+  const [savedBeforeSubmit] = useState(savedBefore);
+  const isNewCheckout = !bill && form.data.bill_details.length === 0;
+  useEffect(() => {
+    if (isNewCheckout || !form.data.newId) form.setData("newId", ulid());
+    if (isNewCheckout) form.setData("submittedCart", undefined);
+  }, [isNewCheckout]);
 
   //A cart that comes back from the browser history (reload, Back) holds the
   //product objects of that time. Refresh them once: a product of the edited
@@ -365,6 +381,7 @@ export default function Checkout({
           />
         </div>
       </div>
+      {savedBeforeSubmit && <SavedBeforeModal bill={savedBeforeSubmit} />}
       {!cartOpen && (
         <PhoneCartBar bill={form.data} onOpen={() => showCart(true)} />
       )}
