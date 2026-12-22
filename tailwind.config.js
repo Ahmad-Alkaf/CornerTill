@@ -105,11 +105,14 @@ export default withMT({
 
   plugins: [
     forms,
-    // Receipt paper that is too narrow for the table of the products: 58 mm paper,
-    // or 80 mm paper with the default margins of the browser (60 mm stay).
-    // 80 mm paper with small margins (72 mm or more) keeps the table.
-    plugin(({ addVariant }) =>
-      addVariant('print-narrow', '@media print and (max-width: 66mm)'),
-    ),
+    // print-narrow: receipt paper that is too narrow for the table of the products:
+    // 58 mm paper, or 80 mm paper with margins of 5 mm or more (for example the
+    // default margins of the browser). A print area of 72 mm, as on most 80 mm
+    // receipt printers, keeps the table.
+    // print-receipt: all receipt paper, also 80 mm without margins.
+    plugin(({ addVariant }) => {
+      addVariant('print-narrow', '@media print and (max-width: 71mm)');
+      addVariant('print-receipt', '@media print and (max-width: 81mm)');
+    }),
   ],
 });
