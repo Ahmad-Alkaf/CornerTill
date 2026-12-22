@@ -67,7 +67,7 @@ class EmailLanguageTest extends TestCase
         $this->assertSame(0, DB::table('failed_jobs')->count());
     }
 
-    /** Arabic, right to left, and no English sentence is left (names, the brand, and URLs stay). */
+    /** Arabic, right to left, and no English sentence is left (names and URLs stay). */
     private function assertArabicEmail(Email $email): void
     {
         $html = $email->getHtmlBody();
@@ -77,8 +77,8 @@ class EmailLanguageTest extends TestCase
         $this->assertMatchesRegularExpression('/<p style="[^"]*text-align: right/', $html);
         $this->assertDoesNotMatchRegularExpression('/<(p|h1) style="[^"]*text-align: left/', $html);
 
-        foreach ([$email->getSubject(), strip_tags(preg_replace('/<(style|title).*?<\/\1>/s', '', $html)), $email->getTextBody()] as $text) {
-            $text = preg_replace('~https?://\S+|\S+@example\.com|CornerTill|Corner Shop|Sara|Omar~', '', $text);
+        foreach ([$email->getSubject(), strip_tags(preg_replace('/<style.*?<\/style>/s', '', $html)), $email->getTextBody()] as $text) {
+            $text = preg_replace('~https?://\S+|\S+@example\.com|Corner Shop|Sara|Omar~', '', $text);
             $this->assertDoesNotMatchRegularExpression('/[A-Za-z]{3,}/', $text);
         }
     }
