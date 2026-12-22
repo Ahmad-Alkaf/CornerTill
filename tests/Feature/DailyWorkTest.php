@@ -6,6 +6,7 @@ use App\Models\Bill;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -42,6 +43,26 @@ class DailyWorkTest extends TestCase
             'bill_details' => [['product_id' => $product->id, 'quantity' => $quantity]],
         ])->assertSessionHasNoErrors();
         return Bill::findOrFail(session('createdUpdatedBillId'));
+    }
+
+    /** The page keeps the cart when it gets no bill ID: a saved bill must always bring its ID. */
+    public function test_the_checkout_gets_the_id_of_a_saved_bill_when_another_tab_used_the_flash_data(): void
+    {
+        $response = $this->actingAs($this->owner)->post(route('bill.store'), [
+            'cashReceived' => null,
+            'bill_details' => [['product_id' => $this->product('Apple', 5)->id, 'quantity' => 1]],
+        ]);
+        $bill = Bill::sole();
+
+        // The second tab loads two pages before the first tab follows the redirect.
+        $this->get(route('product.index'))->assertOk();
+        $this->get(route('product.index'))->assertOk();
+        $this->assertNull(session('createdUpdatedBillId'));
+
+        $this->get($response->headers->get('Location'))->assertInertia(fn (Assert $page) => $page
+            ->component('Authenticated/Checkout/index')->where('createdUpdatedBillId', $bill->id)->etc());
+        $this->get(route('bill.create'))->assertInertia(fn (Assert $page) => $page
+            ->where('createdUpdatedBillId', null)->etc());
     }
 
     public function test_the_edit_page_of_a_bill_counts_its_items_as_stock(): void
@@ -153,5 +174,28 @@ class DailyWorkTest extends TestCase
         $this->patch(route('product.update', $product), ['stockChange' => 2])->assertSessionHasNoErrors();
         $this->assertSame(-1, $product->fresh()->stock);
         $this->patch(route('product.update', $product), ['stockChange' => -1])->assertSessionHasErrors('stock');
+    }
+
+    /** Another till sells 1 item each time after this request read the product. */
+    public function test_a_sale_at_the_same_time_keeps_its_effect_on_the_stock(): void
+    {
+        $product = $this->product('Apple', 100);
+        $sold = 0;
+        Product::retrieved(function () use (&$sold) {
+            $sold++;
+            DB::table('products')->decrement('stock');
+        });
+        $stock = fn () => (int) DB::table('products')->where('id', $product->id)->value('stock');
+
+        $this->actingAs($this->owner)->patch(route('product.update', $product), ['stockChange' => 10])
+            ->assertSessionHasNoErrors();
+        $this->assertGreaterThan(0, $sold);
+        $this->assertSame(110 - $sold, $stock());
+
+        $bill = $this->sell($product, 5);
+        $this->assertSame(105 - $sold, $stock());
+
+        $this->delete(route('bill.destroy', $bill))->assertSessionHasNoErrors();
+        $this->assertSame(110 - $sold, $stock());
     }
 }

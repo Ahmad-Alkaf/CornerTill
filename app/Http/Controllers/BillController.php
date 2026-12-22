@@ -89,7 +89,9 @@ class BillController extends Controller
         if ($bill)
             foreach ($products as $product)
                 $this->addSoldStock($product, $bill);
-        $createdUpdatedBillId = Session::get('createdUpdatedBillId');
+        // The URL (see store()) and not only the session: a request of a second tab can
+        // use up the flash data before this page reads it.
+        $createdUpdatedBillId = $request->query('saved') ?? Session::get('createdUpdatedBillId');
         return Inertia::render('Authenticated/Checkout/index', [
             'products' => $products,
             'filter' => $request->only('search', 'barcode'),
@@ -156,7 +158,12 @@ class BillController extends Controller
             ];
         }
 
-        $createdBill = DB::transaction(function () use ($validated, $user, $business, $oldBill, $billDetails) {
+        $stockIds = $productIds->merge($oldLines->keys())->unique();
+        $createdBill = DB::transaction(function () use ($validated, $user, $business, $oldBill, $billDetails, $stockIds) {
+            // Lock the products first and in one sequence: two sales of the same product at
+            // the same time wait for each other. Without it, one of them ended in a deadlock.
+            Product::whereIn('id', $stockIds)->orderBy('id')->lockForUpdate()->get(['id']);
+
             $bill = new Bill([
                 'cashReceived' => $validated['cashReceived'] ?? null,
                 'taxPercent' => $oldBill?->taxPercent ?? $business->taxPercent,
@@ -174,7 +181,8 @@ class BillController extends Controller
             return $bill;
         });
 
-        return to_route('bill.create')->with([
+        // The page keeps the cart when it gets no ID, so the ID must always arrive.
+        return to_route('bill.create', ['saved' => $createdBill->id])->with([
             'success' => $oldBill ? __('Successfully updated') : __('Successfully created'),
             'createdUpdatedBillId' => $createdBill->id,
         ]);
