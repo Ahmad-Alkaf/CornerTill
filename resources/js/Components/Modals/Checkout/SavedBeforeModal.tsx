@@ -28,9 +28,9 @@ export default function SavedBeforeModal({ bill }: { bill: ISavedBefore }) {
 
   function close(clickedButton?: string) {
     setOpen(false);
+    //Both replace the URL of this window: a reload or Back does not show it again.
     if (clickedButton === "Edit bill")
-      router.get(route("bill.edit", bill.id));
-    //The URL without this bill, so that a reload does not show the message again.
+      router.get(route("bill.edit", bill.id), {}, { replace: true });
     else
       router.get(
         route("bill.create"),
@@ -42,6 +42,7 @@ export default function SavedBeforeModal({ bill }: { bill: ISavedBefore }) {
   return (
     <AlertModal
       icon="info"
+      focusTitle
       title="No new bill was made"
       isOpen={isOpen}
       requestClose={close}

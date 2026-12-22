@@ -10,7 +10,7 @@ import { router, usePage } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
 import { keepCart } from "@/Utilities/keptCart";
 import ulid from "@/Utilities/ulid";
-import cartTotal from "@/Utilities/cartTotal";
+import { cartKey } from "@/Utilities/cartTotal";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 
 export default function CheckoutModal({
@@ -78,8 +78,8 @@ export default function CheckoutModal({
     });
 
     form.setData(
-      "submittedTotal",
-      cartTotal(form.data.bill_details, taxPercent),
+      "submittedCart",
+      cartKey(form.data.bill_details, taxPercent),
     );
     form.post(route(`bill.store`), {
       //A new, empty cart after a sale. When the server refuses the bill, the cart

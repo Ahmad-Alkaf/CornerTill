@@ -11,3 +11,11 @@ export default function cartTotal(
   );
   return Number((subTotal * (1 + taxPercent)).toFixed(2));
 }
+
+/** The same text for the same products, quantities, and total. */
+export function cartKey(lines: ICreateBillDetail[], taxPercent: number): string {
+  return [
+    ...lines.map((t) => `${t.product_id}:${t.quantity}`).sort(),
+    cartTotal(lines, taxPercent),
+  ].join(" ");
+}

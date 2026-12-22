@@ -79,7 +79,7 @@ export default function Checkout({
   const isNewCheckout = !bill && form.data.bill_details.length === 0;
   useEffect(() => {
     if (isNewCheckout || !form.data.newId) form.setData("newId", ulid());
-    if (isNewCheckout) form.setData("submittedTotal", undefined);
+    if (isNewCheckout) form.setData("submittedCart", undefined);
   }, [isNewCheckout]);
 
   //A cart that comes back from the browser history (reload, Back) holds the

@@ -4,7 +4,7 @@ import TotalInfo from "@/Pages/Authenticated/Checkout/Partials/RightSide/Partial
 import Num from "@/Utilities/Num";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
 import { IBill, ICreateBill } from "@/types";
-import cartTotal from "@/Utilities/cartTotal";
+import cartTotal, { cartKey } from "@/Utilities/cartTotal";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -20,7 +20,8 @@ export default function FormFields({
   //back (Cancel, a lost connection, a reload): the server can have saved it, and
   //the same cart must be sent again.
   const [keepPayment] = useState<boolean>(
-    isEdit || form.data.submittedTotal === total(),
+    isEdit ||
+      form.data.submittedCart === cartKey(form.data.bill_details, taxPercent),
   );
   //No cash: a digital payment.
   const [isDigitalPayment, setDigitalPayment] = useState<boolean>(
