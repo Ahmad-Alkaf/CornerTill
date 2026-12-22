@@ -70,6 +70,18 @@ p.sub {
     font-size: 12px;
 }
 
+/* Right to left (Arabic): the class is on the table of the message text */
+
+.rtl p,
+.rtl ul,
+.rtl ol,
+.rtl blockquote,
+.rtl h1,
+.rtl h2,
+.rtl h3 {
+    text-align: right;
+}
+
 img {
     max-width: 100%;
 }

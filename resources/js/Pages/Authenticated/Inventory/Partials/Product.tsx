@@ -61,7 +61,7 @@ export default function Product({
         <div className="mt-2 flex justify-between gap-2">
           <p
             title={
-              product.price === null ? "" : "$" + product.price +" "+t(  "without tax" )
+              product.price === null ? "" : product.price + " " + t("without tax")
             }
             className="text-lg font-thin text-primary-700"
           >

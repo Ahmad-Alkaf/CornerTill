@@ -1,15 +1,20 @@
 import Num from "@/Utilities/Num";
-import { saleProductName, saleUnitPrice } from "@/Utilities/saleValues";
+import {
+  saleLineAmounts,
+  saleProductName,
+  saleUnitPrice,
+} from "@/Utilities/saleValues";
 import { IBillDetail } from "@/types";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
 export default function BillDetailRow({
   transaction,
-  taxPercent,
+  amounts,
 }: {
   transaction: IBillDetail;
-  taxPercent: number;
+  /** The amounts of this line (see saleLineAmounts); null: the line has no price. */
+  amounts: ReturnType<typeof saleLineAmounts>[number];
 }) {
   const { t } = useTranslation();
   //The values of the sale, not the current values of the product.
@@ -18,7 +23,8 @@ export default function BillDetailRow({
   return (
     <>
       <tr className="h-10 max-h-10 border-x border-t">
-        <td className="flex h-10 w-14 items-center justify-center">
+        {/* The image is not printed, so its column needs no width there. */}
+        <td className="flex h-10 w-14 items-center justify-center print:w-0">
           {transaction.product.img && (
             <img
               className="max-w-14 max-h-10 print:hidden"
@@ -42,7 +48,7 @@ export default function BillDetailRow({
             {/* </div> */}
           </div>
         </td>
-        <td title={t("Single item price (Tax included)")}>
+        <td title={t("Single item price (Tax not included)")}>
           <span className="mx-1 inline-block whitespace-nowrap">
             <Num
               className="font-semibold text-indigo-700"
@@ -56,9 +62,7 @@ export default function BillDetailRow({
             <Num
               className="font-semibold text-secondary-700"
               defaultNoAmount
-              amount={
-                price === null ? null : price * transaction.quantity
-              }
+              amount={amounts && amounts.subTotal}
             />
           </span>
         </td>
@@ -67,9 +71,7 @@ export default function BillDetailRow({
             <Num
               className="font-semibold text-danger-700"
               defaultNoAmount
-              amount={
-                price == null ? null : price * transaction.quantity * taxPercent
-              }
+              amount={amounts && amounts.tax}
             />
           </span>
         </td>
@@ -78,11 +80,7 @@ export default function BillDetailRow({
             <Num
               className="font-semibold text-primary-700"
               defaultNoAmount
-              amount={
-                price == null
-                  ? null
-                  : price * transaction.quantity * (1 + taxPercent)
-              }
+              amount={amounts && amounts.total}
             />
           </span>
         </td>
@@ -95,7 +93,7 @@ export default function BillDetailRow({
               WebkitBoxOrient: "vertical",
               WebkitLineClamp: 1,
             }}
-            className="mx-1 inline-block overflow-hidden text-blue-gray-800"
+            className="mx-1 inline-block overflow-hidden text-blue-gray-800 print:[overflow-wrap:anywhere]"
           >
             <bdi>{name}</bdi>
           </span>

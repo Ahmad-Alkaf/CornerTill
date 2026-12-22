@@ -88,7 +88,7 @@ export default function ProductItem({
         <div className="flex justify-between font-light">
           <p
             title={
-              product.price === null ? "" : "$" + product.price + " without tax"
+              product.price === null ? "" : product.price + " " + t("without tax")
             }
             className="text-lg text-gray-100"
           >
@@ -109,7 +109,7 @@ export default function ProductItem({
               <p className="font-normal text-danger-400">{t("Out of Stock")}</p>
             ) : bill_detail.quantity >= (product.stock || Infinity) ? (
               <p className="font-normal text-danger-400">
-                Stock {product.stock === null ? "N/A" : product.stock}
+                {t("Stock")} {product.stock}
               </p>
             ) : (
               <p className="text-gray-200">

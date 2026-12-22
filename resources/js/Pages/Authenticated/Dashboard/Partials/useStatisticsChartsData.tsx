@@ -37,7 +37,7 @@ export default function useStatisticsChartsData(
       {
         title: "Daily Bills",
         description:
-          "Number of bills that were created each day of the current week",
+          "Number of bills that were created on each of the last 7 days",
         chart: billsChart,
       },
       {

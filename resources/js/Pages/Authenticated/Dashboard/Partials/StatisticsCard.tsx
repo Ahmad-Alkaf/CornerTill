@@ -91,8 +91,11 @@ export function StatisticsCard({
                     : ""
               }
             >
-              {footer.increase > 0 && "+"}
-              <Num amount={footer.increase} suffix="%" />
+              {/* dir="ltr": in Arabic the sign stays on the left of the number. */}
+              <bdi dir="ltr">
+                {footer.increase > 0 && "+"}
+                <Num amount={footer.increase} suffix="%" />
+              </bdi>
             </strong>
             &nbsp;{t(footer.label)}
           </Typography>

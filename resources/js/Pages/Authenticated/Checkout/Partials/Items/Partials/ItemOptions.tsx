@@ -42,7 +42,9 @@ export default function ItemOptions({
           onFocus={(e) => e.target.select()}
           onChange={(e) => {
             const n = Number(e.target.value);
-            if ((n === 0 || n) && n <= MAX_QUANTITY) requestChanged(n);
+            //The server takes whole quantities only.
+            if (Number.isInteger(n) && n >= 0 && n <= MAX_QUANTITY)
+              requestChanged(n);
           }}
         />
         <ItemBtn

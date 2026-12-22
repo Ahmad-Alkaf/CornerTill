@@ -23,21 +23,26 @@ export default function TemplateModal({
   buttons,
   title,
   icon,
+  focusTitle = false,
 }: PropsWithChildren<{
   open: boolean;
   closeModal: (clickedButtonText?: string) => any;
   buttons?: IModalButtons[];
   title: string;
   icon?: ReactNode;
+  /** The first focus is on the title, not on the first button: Enter (for example
+   * of a barcode scanner) does not close the window before the user reads it. */
+  focusTitle?: boolean;
 }>) {
   const cancelButtonRef = useRef(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const { t } = useTranslation();
   return (
     <Transition.Root show={open} as={Fragment}>
       <Dialog
         as="div"
         className="relative z-10"
-        initialFocus={cancelButtonRef}
+        initialFocus={focusTitle ? titleRef : cancelButtonRef}
         onClose={() => closeModal()}
       >
         <Transition.Child
@@ -73,7 +78,9 @@ export default function TemplateModal({
                     <div className="mb-2 self-center text-center sm:text-start">
                       <Dialog.Title
                         as="h3"
-                        className="mx-3 font-semibold leading-6 text-gray-900"
+                        ref={titleRef}
+                        tabIndex={focusTitle ? -1 : undefined}
+                        className="mx-3 font-semibold leading-6 text-gray-900 focus:outline-none"
                       >
                         {t(title)}
                       </Dialog.Title>

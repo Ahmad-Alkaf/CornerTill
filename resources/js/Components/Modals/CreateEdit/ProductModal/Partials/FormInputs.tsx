@@ -26,7 +26,7 @@ export default function FormInputs({
   const taxPercent = usePage<AuthPageProps>().props.auth.business.taxPercent;
 
   function numbering(n: number | string | null) {
-    return n == null ? n : Number(Number(n).toFixed(8)); //database decimal type accept at most 8 fraction digits
+    return n == null || n === "" ? null : Number(Number(n).toFixed(8)); //database decimal type accept at most 8 fraction digits
   }
 
   const { t } = useTranslation();
@@ -62,7 +62,7 @@ export default function FormInputs({
           name="price"
           value={
             inputPrice == null
-              ? undefined
+              ? ""
               : priceTyped
                 ? inputPrice
                 : Number(Number(inputPrice).toFixed(2))
@@ -75,7 +75,9 @@ export default function FormInputs({
             setInputPrice(v);
             form.setData(
               "price",
-              numbering(priceIncludeTax ? (v ?? 0) / (1 + taxPercent) : v),
+              numbering(
+                priceIncludeTax && v != null ? v / (1 + taxPercent) : v,
+              ),
             );
           }}
           errorMsg={form.errors.price}
@@ -126,10 +128,17 @@ export default function FormInputs({
           label="Stock"
           type="number"
           name="stock"
-          value={form.data.stock ?? undefined}
+          value={form.data.stock ?? ""}
           className="mt-1 block w-full"
           disabled={modalAction.state === "show" || form.processing}
-          onChange={(e) => form.setData("stock", Number(e.target.value))}
+          //An empty field is a product without a stock count, not a stock of 0
+          //(the checkout does not sell a product with a stock of 0).
+          onChange={(e) =>
+            form.setData(
+              "stock",
+              e.target.value === "" ? null : Number(e.target.value),
+            )
+          }
           errorMsg={form.errors.stock}
           hideError={form.isDirty("stock")}
           required={false}

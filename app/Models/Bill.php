@@ -109,7 +109,8 @@ class Bill extends Model
     public function scopeFilter($query, array $filters)
     {
         $query->when($filters['search'] ?? null, function ($query, $search) {
-            $query->where('id', 'like', '%' . $search . '%');
+            // The pages show a bill number as "#19f2nbtk": the "#" is not a part of the ID.
+            $query->where('id', 'like', '%' . ltrim($search, '# ') . '%');
         });
     }
 }

@@ -29,6 +29,14 @@ export default function Form({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
 
+    //Send the stock only when the owner changed it. The page can be older than
+    //the last sales: the old number would put the sold items back in the stock.
+    form.transform((data) => {
+      if (modalAction.state !== "edit" || data.stock !== modalAction.data.stock)
+        return data;
+      const { stock, ...withoutStock } = data;
+      return withoutStock as IProduct;
+    });
     form.post(
       route(
         `product.${modalAction.state === "edit" ? "update" : "store"}`,
