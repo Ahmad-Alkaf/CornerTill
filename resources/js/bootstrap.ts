@@ -9,6 +9,20 @@ window.axios = axios;
 
 window.axios.defaults.headers.common["X-Requested-With"] = "XMLHttpRequest";
 
+/**
+ * 419: the page was open longer than the session, so its CSRF token is old, and
+ * the server did nothing with the request. With "Remember me" the user is still
+ * signed in: get a new token (any page sets the cookie) and send the request one
+ * more time. Without it, the server answers the second request with the login page.
+ */
+window.axios.interceptors.response.use(undefined, async (error) => {
+  const request = error.config;
+  if (error.response?.status !== 419 || !request || request.sentAgain)
+    throw error;
+  await window.axios.get(route("privacyPolicy"));
+  return window.axios.request({ ...request, sentAgain: true });
+});
+
 //prevent increasing/decreasing an input element of type number by mouse wheel
 document.addEventListener("wheel", function (event) {
   if (

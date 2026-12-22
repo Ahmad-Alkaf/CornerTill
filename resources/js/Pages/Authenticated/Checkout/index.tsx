@@ -17,6 +17,7 @@ import useBetterForm, { UseBetterForm } from "@/Utilities/useBetterForm";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import axios from "axios";
+import { forgetKeptCart, readKeptCart } from "@/Utilities/keptCart";
 import { useTranslation } from "react-i18next";
 
 export interface BillOperations {
@@ -53,11 +54,15 @@ export default function Checkout({
     ),
   );
   //The cart comes back after a reload or Back (one key for a new bill, one per edited bill).
+  //It also comes back after a sign-in that the server asked for at Submit.
+  const [keptCart] = useState(() => readKeptCart(bill, auth.business.id));
+  useEffect(() => forgetKeptCart(bill), []);
   const form = useBetterForm<ICreateBill | IBill>(
-    bill ?? {
-      bill_details: [],
-      cashReceived: null,
-    },
+    keptCart ??
+      bill ?? {
+        bill_details: [],
+        cashReceived: null,
+      },
     bill ? "checkout:" + bill.id : "checkout",
   );
 

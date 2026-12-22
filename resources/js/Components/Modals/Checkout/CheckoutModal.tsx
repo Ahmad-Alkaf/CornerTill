@@ -7,6 +7,7 @@ import PrimaryMaterialBtn from "@/Components/Buttons/Material/PrimaryMaterialBtn
 import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
 import { router, usePage } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
+import { keepCart } from "@/Utilities/keptCart";
 
 export default function CheckoutModal({
   form,
@@ -18,6 +19,7 @@ export default function CheckoutModal({
   requestClose: () => void;
 }) {
   const linkRef = useRef<HTMLAnchorElement>(null);
+  const businessId = usePage<AuthPageProps>().props.auth.business.id;
   function printBillIfApplicable(billId: string) {
     const isApplicable = JSON.parse(
       localStorage.getItem("printOnSubmit") ?? "true",
@@ -39,21 +41,32 @@ export default function CheckoutModal({
     e.preventDefault();
 
     form.post(route(`bill.store`), {
-      preserveState: false,
+      //A new, empty cart after a sale. When the server refuses the bill, the cart
+      //stays, so that the cashier can correct it.
+      preserveState: "errors",
       preserveScroll: false,
       //Replace this history entry: Back after a sale (or a bill update) must not
       //bring back the paid cart, which could be submitted again.
       replace: true,
       onSuccess: (e) => {
+        //No bill: the sign-in had ended, and this is the login page. The sale is
+        //not saved, so keep the cart, with no sound of a sale and no receipt.
+        if (!e.props.createdUpdatedBillId) {
+          keepCart(form.data, businessId);
+          return;
+        }
         requestClose();
         form.clearErrors();
         form.reset();
         new Audio("/assets/Audio/checkout-21.mp3").play();
-        printBillIfApplicable(e.props.createdUpdatedBillId);
+        printBillIfApplicable(e.props.createdUpdatedBillId as string);
       },
       onError: (e) => {
         console.error(e);
-        if (e?.serverError) alert(e.serverError);
+        //The form shows only the error of Cash Received.
+        const { cashReceived, ...others } = e as Record<string, string>;
+        const message = others.serverError ?? Object.values(others)[0];
+        if (message) alert(message);
       },
     });
   }
