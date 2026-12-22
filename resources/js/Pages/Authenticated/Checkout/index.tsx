@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import axios from "axios";
 import { forgetKeptCart, readKeptCart } from "@/Utilities/keptCart";
+import ulid from "@/Utilities/ulid";
 import { useTranslation } from "react-i18next";
 
 export interface BillOperations {
@@ -65,6 +66,13 @@ export default function Checkout({
       },
     bill ? "checkout:" + bill.id : "checkout",
   );
+
+  //The ID of the bill that Submit makes. It stays with the cart, also after a reload.
+  //An empty cart of a new bill is a new checkout, so it gets a new ID.
+  const isNewCheckout = !bill && form.data.bill_details.length === 0;
+  useEffect(() => {
+    if (isNewCheckout || !form.data.newId) form.setData("newId", ulid());
+  }, [isNewCheckout]);
 
   //A cart that comes back from the browser history (reload, Back) holds the
   //product objects of that time. Refresh them once: a product of the edited

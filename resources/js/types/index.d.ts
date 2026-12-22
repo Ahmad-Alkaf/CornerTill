@@ -68,6 +68,9 @@ export interface ICreateProduct {
 }
 
 export interface ICreateBill {
+  /** ID of the bill that a Submit of this cart makes. A second Submit of the same
+   * cart sends the same ID, so the server does not save it two times. */
+  newId?: string;
   cashReceived: number | null;
   bill_details: ICreateBillDetail[];
 }

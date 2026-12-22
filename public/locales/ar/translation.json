@@ -908,7 +908,7 @@
     "United States Virgin Islands":"جزر فيرجن الأمريكية",
     "Wallis and Futuna":"جزر والس وفوتونا",
     "Mayotte":"مايوت",
-    "The server did not confirm this bill. Look for it on the Bills page before you submit it again.": "لم يؤكد الخادم هذه الفاتورة. ابحث عنها في صفحة الفواتير قبل إرسالها مرة أخرى.",
+    "The server did not confirm this bill. It can be saved already. Submit the same cart again (it is not saved two times), or look for the bill on the Bills page.": "لم يؤكد الخادم هذه الفاتورة، وربما حُفظت. أرسل السلة نفسها مرة أخرى (لن تُحفظ مرتين)، أو ابحث عن الفاتورة في صفحة الفواتير.",
     "CornerTill inventory page with the products, their prices, and their stock": "صفحة المخزون في كورنر تِل مع المنتجات وأسعارها ومخزونها",
     "CornerTill checkout page with four products in the cart and the total": "صفحة الدفع في كورنر تِل مع أربعة منتجات في السلة والمجموع",
     "CornerTill dashboard with the sales, the bills, and the charts": "لوحة التحكم في كورنر تِل مع المبيعات والفواتير والرسوم البيانية"
