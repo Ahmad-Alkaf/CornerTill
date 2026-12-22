@@ -1,6 +1,7 @@
 import Num from "@/Utilities/Num";
 import { ICreateBill } from "@/types";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
+import { saleTotals } from "@/Utilities/saleValues";
 import { useTranslation } from "react-i18next";
 
 /** Total of the cart without taxes. */
@@ -14,10 +15,13 @@ export function subTotalOf(bill: ICreateBill): number {
 export default function TotalInfo({ bill }: { bill: ICreateBill }) {
   const taxPercent = useSaleTaxPercent(bill);
 
-  /**Total without Taxes */
-  function subTotal() {
-    return subTotalOf(bill);
-  }
+  const totals = saleTotals(
+    bill.bill_details.map((d) => ({
+      price: d.product.price,
+      quantity: d.quantity,
+    })),
+    taxPercent,
+  );
 
   const { t } = useTranslation();
   return (
@@ -28,7 +32,7 @@ export default function TotalInfo({ bill }: { bill: ICreateBill }) {
           {" "}
           <Num
             className="text-xl font-semibold text-secondary-700"
-            amount={subTotal()}
+            amount={totals.subTotal}
           />
         </div>
         <div>
@@ -36,7 +40,7 @@ export default function TotalInfo({ bill }: { bill: ICreateBill }) {
           {" "}
           <Num
             className="text-base font-semibold text-danger-700"
-            amount={subTotal() * taxPercent}
+            amount={totals.tax}
           />
         </div>
       </div>
@@ -46,7 +50,7 @@ export default function TotalInfo({ bill }: { bill: ICreateBill }) {
           &nbsp;</span>
         <Num
           className="mx-auto text-4xl font-bold text-primary-700"
-          amount={subTotal() * (1 + taxPercent)}
+          amount={totals.total}
         />
       </div>
     </section>

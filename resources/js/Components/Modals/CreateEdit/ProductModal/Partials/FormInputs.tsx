@@ -18,6 +18,11 @@ export default function FormInputs({
 }) {
   const [priceIncludeTax, setPriceIncludeTax] = useState<boolean>(false);
   const [inputPrice, setInputPrice] = useState<number | null>(form.data.price);
+  //A price that was entered with the tax included is kept without the tax, with
+  //4 decimals (12.00 at 15% is 10.4348). Until the owner types a price, the
+  //field shows it with 2 decimals (the step of the field), and the form and the
+  //"Tax is included" box use the kept price.
+  const [priceTyped, setPriceTyped] = useState<boolean>(false);
   const taxPercent = usePage<AuthPageProps>().props.auth.business.taxPercent;
 
   function numbering(n: number | string | null) {
@@ -49,14 +54,24 @@ export default function FormInputs({
           id="price"
           label="Price"
           type="number"
+          //Without a step the browser accepts only whole numbers (step 1). The
+          //database keeps 2 decimals.
+          step="0.01"
           inputMode="decimal"
           autoComplete="off"
           name="price"
-          value={inputPrice ?? undefined}
+          value={
+            inputPrice == null
+              ? undefined
+              : priceTyped
+                ? inputPrice
+                : Number(Number(inputPrice).toFixed(2))
+          }
           className="mt-1 block w-full"
           disabled={modalAction.state === "show" || form.processing}
           onChange={(e) => {
             const v = numbering(e.target.value);
+            setPriceTyped(true);
             setInputPrice(v);
             form.setData(
               "price",

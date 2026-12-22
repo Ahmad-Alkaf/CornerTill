@@ -100,6 +100,22 @@ class LocaleTest extends TestCase
             ->assertSessionHas('message', 'نراك قريبًا 👋');
     }
 
+    public function test_the_message_after_a_sale_follows_the_language(): void
+    {
+        config(['features.payments_enabled' => false]);
+        $owner = User::factory()->create(['role' => 'Owner', 'email_verified_at' => now(), 'deleted_at' => null]);
+        $tea = Product::factory()->create([
+            'name' => 'Tea', 'price' => 2, 'stock' => null, 'img' => null,
+            'business_id' => $owner->business_id, 'createdBy_id' => $owner->id,
+        ]);
+        $sale = fn (string $lang, array $extra = []) => $this->actingAs($owner)->withUnencryptedCookie('i18next', $lang)
+            ->post(route('bill.store'), ['cashReceived' => null, 'bill_details' => [['product_id' => $tea->id, 'quantity' => 1]], ...$extra]);
+
+        $sale('ar')->assertSessionHas('success', 'تم الإنشاء بنجاح');
+        $sale('ar', ['id' => session('createdUpdatedBillId')])->assertSessionHas('success', 'تم التحديث بنجاح');
+        $sale('en')->assertSessionHas('success', 'Successfully created');
+    }
+
     public function test_error_pages_follow_the_language(): void
     {
         $this->get('/no-such-page')->assertNotFound()

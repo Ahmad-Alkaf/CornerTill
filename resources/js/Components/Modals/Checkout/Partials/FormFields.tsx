@@ -50,13 +50,17 @@ export default function FormFields({
           label={t("Cash Received")}
           name="cashReceived"
           type="number"
+          //The total has cents: with the default step (1) the browser refuses
+          //the value, and Enter does not submit the form.
+          step="0.01"
           value={
             form.data.cashReceived === null
               ? ""
               : Number(form.data.cashReceived.toFixed(2))
           }
           className="mt-1 block w-full text-xl"
-          inputMode="numeric"
+          //A phone keyboard with the decimal key: the cash can have cents.
+          inputMode="decimal"
           autoFocus
           onClick={(e) => e.currentTarget.select()}
           disabled={form.processing || isDigitalPayment}
