@@ -19,8 +19,9 @@ export default function BillDetailsTable({ bill }: { bill: IBill }) {
     [bill.bill_details, taxPercent],
   );
   return (
-    <div className="relative h-full overflow-x-auto rounded-md shadow-sm print:overflow-visible">
-      <table className="w-full table-auto text-sm ltr:text-left rtl:text-right sm:text-base print:text-xs">
+    //print:[direction:ltr]: see "Receipt print" in app.css.
+    <div className="relative h-full overflow-x-auto rounded-md shadow-sm print:overflow-visible print:[direction:ltr]">
+      <table className="w-full table-auto text-sm ltr:text-left rtl:text-right rtl:[direction:rtl] sm:text-base print:text-xs">
         <thead>
           <tr className="bg-blue-gray-50 text-gray-800">
             <th>
@@ -29,7 +30,7 @@ export default function BillDetailsTable({ bill }: { bill: IBill }) {
             <th className="text-center" title={t("Quantity")}>
               <span className="mx-1">{t("Qty")}</span>
             </th>
-            <th title={t("Single item price (Tax included)")}>
+            <th title={t("Single item price (Tax not included)")}>
               <span className="mx-1">{t("Price")}</span>
             </th>
             <th title={t("Total items price (Tax not included)")}>
