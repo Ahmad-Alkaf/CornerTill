@@ -22,7 +22,7 @@ export default function Header() {
     <>
       <header
         style={{ zIndex: 100 }}
-        className={`fixed w-full backdrop-blur-sm transition duration-300 ease-in-out md:bg-opacity-80 ${
+        className={`fixed w-full backdrop-blur-sm print:hidden transition duration-300 ease-in-out md:bg-opacity-80 ${
           !top ? "bg-gray-50 shadow-lg" : ""
         }`}
       >
@@ -38,7 +38,7 @@ export default function Header() {
           </div>
         </div>
       </header>
-      <div className="pb-16 md:pb-20"></div>
+      <div className="pb-16 print:hidden md:pb-20"></div>
     </>
   );
 }

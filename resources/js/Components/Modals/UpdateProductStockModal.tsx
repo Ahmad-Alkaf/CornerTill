@@ -4,6 +4,7 @@ import PrimaryMaterialBtn from "../Buttons/Material/PrimaryMaterialBtn";
 import { IProduct } from "@/types";
 import useBetterForm from "@/Utilities/useBetterForm";
 import Input from "../Inputs/Input";
+import Num from "@/Utilities/Num";
 import SecondaryMaterialBtn from "../Buttons/Material/SecondaryMaterialBtn";
 import { VisitOptions } from "@inertiajs/core";
 import { useTranslation } from "react-i18next";
@@ -78,12 +79,12 @@ export default function UpdateProductStockModal({
             <span>
               {t("Current stock")}{" "}
               <span className="font-semibold text-gray-600">
-                {product?.stock ?? t("N/A")}
+                <Num amount={product?.stock ?? null} defaultNoAmount />
               </span>
               {". "}
               {t("Will update to")}{" "}
               <span className="font-semibold text-gray-600">
-                {(product?.stock ?? 0) + form.data.stockChange}
+                <Num amount={(product?.stock ?? 0) + form.data.stockChange} />
               </span>
             </span>
           }
