@@ -1,4 +1,4 @@
-import { IBillDetail } from "@/types";
+import type { IBillDetail } from "@/types";
 
 /*
  * The values stored with a sale. A bill that the old code wrote (for example
@@ -17,6 +17,8 @@ export function saleProductName(detail: IBillDetail): string {
   return detail.productName ?? detail.product.name;
 }
 
+const cents = (n: number) => Number(n.toFixed(2));
+
 /**
  * The three amounts of a sale summary, rounded to cents: the total without the
  * tax, the tax, and the total that the customer pays.
@@ -31,7 +33,6 @@ export function saleTotals(
   lines: { price: number | null; quantity: number }[],
   taxPercent: number,
 ): { subTotal: number; tax: number; total: number } {
-  const cents = (n: number) => Number(n.toFixed(2));
   const subTotal = cents(
     lines.reduce((sum, l) => sum + cents((l.price ?? 0) * l.quantity), 0),
   );
@@ -43,4 +44,38 @@ export function saleTotals(
   //the same amount (the amount that the payment form asks for).
   if (!taxPercent) return { subTotal: total, tax: 0, total };
   return { subTotal, tax: cents(total - subTotal), total };
+}
+
+/**
+ * The amounts of each receipt line, in cents: each line adds up (sub-total + tax =
+ * total), and each column adds up to its amount of saleTotals().
+ *
+ * Rounded one by one, three lines of 2.25 at 15% have a tax of 0.34 each (1.02), but
+ * the tax of the sale is 1.01. The line totals are rounded, and the cents that are too
+ * many or too few go to the lines whose rounding was the largest in that direction.
+ * A line without a price has no amounts (null).
+ */
+export function saleLineAmounts(
+  lines: { price: number | null; quantity: number }[],
+  taxPercent: number,
+): ({ subTotal: number; tax: number; total: number } | null)[] {
+  const exact = lines.map((l) => (l.price ?? 0) * l.quantity * (1 + taxPercent));
+  const totals = exact.map(cents);
+  const gap = Math.round(
+    (saleTotals(lines, taxPercent).total - totals.reduce((s, n) => s + n, 0)) *
+      100,
+  );
+  const step = Math.sign(gap);
+  lines
+    .map((_, i) => i)
+    .filter((i) => lines[i].price !== null)
+    .sort((a, b) => step * (exact[b] - totals[b] - (exact[a] - totals[a])))
+    .slice(0, Math.abs(gap))
+    .forEach((i) => (totals[i] = cents(totals[i] + step / 100)));
+  return lines.map((l, i) => {
+    if (l.price === null) return null;
+    //With no tax, the sub-total is the total (as in saleTotals).
+    const subTotal = taxPercent ? cents(l.price * l.quantity) : totals[i];
+    return { subTotal, tax: cents(totals[i] - subTotal), total: totals[i] };
+  });
 }

@@ -1,15 +1,20 @@
 import Num from "@/Utilities/Num";
-import { saleProductName, saleUnitPrice } from "@/Utilities/saleValues";
+import {
+  saleLineAmounts,
+  saleProductName,
+  saleUnitPrice,
+} from "@/Utilities/saleValues";
 import { IBillDetail } from "@/types";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
 export default function BillDetailRow({
   transaction,
-  taxPercent,
+  amounts,
 }: {
   transaction: IBillDetail;
-  taxPercent: number;
+  /** The amounts of this line (see saleLineAmounts); null: the line has no price. */
+  amounts: ReturnType<typeof saleLineAmounts>[number];
 }) {
   const { t } = useTranslation();
   //The values of the sale, not the current values of the product.
@@ -56,9 +61,7 @@ export default function BillDetailRow({
             <Num
               className="font-semibold text-secondary-700"
               defaultNoAmount
-              amount={
-                price === null ? null : price * transaction.quantity
-              }
+              amount={amounts && amounts.subTotal}
             />
           </span>
         </td>
@@ -67,9 +70,7 @@ export default function BillDetailRow({
             <Num
               className="font-semibold text-danger-700"
               defaultNoAmount
-              amount={
-                price == null ? null : price * transaction.quantity * taxPercent
-              }
+              amount={amounts && amounts.tax}
             />
           </span>
         </td>
@@ -78,11 +79,7 @@ export default function BillDetailRow({
             <Num
               className="font-semibold text-primary-700"
               defaultNoAmount
-              amount={
-                price == null
-                  ? null
-                  : price * transaction.quantity * (1 + taxPercent)
-              }
+              amount={amounts && amounts.total}
             />
           </span>
         </td>
