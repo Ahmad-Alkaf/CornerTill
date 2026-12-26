@@ -89,10 +89,12 @@ class BillPaymentController extends Controller
         return $removed ? redirect()->back()->with('success', __('Successfully deleted')) : redirect()->back();
     }
 
-    /** An edit replaces a bill, or it was deleted: its page does not exist any more. */
+    /** The bill was deleted, so its page does not exist any more: the list, with the filter that it had. */
     public static function billIsGone(): RedirectResponse
     {
-        return to_route('bill.index', status: 303)
+        $list = route('bill.index');
+        $previous = url()->previous();
+        return redirect(strtok($previous, '?') === $list ? $previous : $list, 303)
             ->with('error', __('This bill was changed or deleted in another window. Open it again on the Bills page.'));
     }
 }

@@ -207,12 +207,14 @@ class UnpaidBillsTest extends TestCase
 
     public static function refusedPayments(): array
     {
+        $amount = 'Enter an amount up to 999,999,999 with at most 2 decimals, for example 12.50.';
         return [
             'more than the debt' => [100, ['amount' => 220.01], 'amount', 'The customer owes only 220.'],
             'zero' => [100, ['amount' => 0], 'amount', 'The amount field must be greater than 0.'],
             'below zero' => [100, ['amount' => -5], 'amount', 'The amount field must be greater than 0.'],
-            'a part of a cent' => [100, ['amount' => 1.005], 'amount', 'The amount field must have 0-2 decimal places.'],
-            'not a number' => [100, ['amount' => '1e3'], 'amount', 'The amount field must have 0-2 decimal places.'],
+            'a part of a cent' => [100, ['amount' => 1.005], 'amount', $amount],
+            'not a number' => [100, ['amount' => '1e3'], 'amount', $amount],
+            'a scanned barcode' => [100, ['amount' => 6281006470101], 'amount', $amount],
             'another method' => [100, ['method' => 'gold'], 'method', 'The selected payment method is invalid.'],
             'a bill that is paid' => [320, [], 'amount', 'This bill is paid already. Nothing was saved.'],
             'a bill that was paid with change' => [400, [], 'amount', 'This bill is paid already. Nothing was saved.'],
@@ -260,6 +262,21 @@ class UnpaidBillsTest extends TestCase
         $this->pay($second, 7, 220, ['id' => '01jxs0000000000000000000aa'])->assertSessionHasNoErrors();
 
         $this->assertSame([215.0, 213.0], [$this->owed($first), $this->owed($second)]);
+    }
+
+    public function test_a_payment_for_a_bill_that_was_deleted_goes_back_to_the_list(): void
+    {
+        $bill = $this->sell(100);
+        $payment = ['id' => '01jxs0000000000000000000aa', 'amount' => 220, 'method' => 'cash', 'owed' => 220];
+        $this->delete(route('bill.destroy', $bill))->assertSessionHasNoErrors();
+        $message = 'This bill was changed or deleted in another window. Open it again on the Bills page.';
+
+        // The list keeps its filter. The page of the bill does not exist any more.
+        $list = route('bill.index', ['unpaid' => 1]);
+        foreach ([$list => $list, route('bill.show', $bill) => route('bill.index'), 'https://example.com/bill' => route('bill.index')] as $from => $to)
+            $this->from($from)->post(route('bill.payment.store', $bill), $payment)
+                ->assertRedirect($to)->assertStatus(303)->assertSessionHas('error', $message);
+        $this->assertSame(0, BillPayment::count());
     }
 
     public function test_a_payment_for_a_bill_that_was_edited_or_deleted_gets_a_message(): void

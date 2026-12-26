@@ -17,6 +17,9 @@ class BillPayment extends Model
 
     public const METHODS = ['cash', 'digital'];
 
+    /** The largest amount that an account can enter: more is a scanned barcode. */
+    public const MAX = 999999999;
+
     protected $table = 'bill_payments';
 
     /** @var array<int, string> */

@@ -12,13 +12,13 @@ export default function PaymentInfo({
   bill,
   totals,
   currency,
-  canRemove,
+  can,
   amountClass,
 }: {
   bill: IReceipt;
   totals: IBillTotals;
   currency: string;
-  canRemove: boolean;
+  can: { receivePayment: boolean; removePayment: boolean };
   amountClass: string;
 }) {
   const { t } = useTranslation();
@@ -88,7 +88,7 @@ export default function PaymentInfo({
                 }
               >
                 {money(payment.amount)}
-                {canRemove && canRemovePayment(payment, payments) && (
+                {can.removePayment && canRemovePayment(payment, payments) && (
                   <button
                     type="button"
                     className="-my-2 ms-2 rounded px-2 py-2 text-sm font-semibold text-danger-700 underline hover:text-danger-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 print:hidden"
@@ -100,6 +100,14 @@ export default function PaymentInfo({
               </PaymentLine>
             ))}
           </ul>
+          {/* An account of the shop that cannot remove a payment. */}
+          {can.receivePayment && !can.removePayment && (
+            <p className="mb-2 ms-3 text-sm text-gray-600 print:hidden">
+              {t(
+                "Is a payment wrong? The owner, or the person who made this bill, can remove it.",
+              )}
+            </p>
+          )}
         </>
       )}
       <KeyValue

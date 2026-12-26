@@ -17,6 +17,7 @@ async function load(name) {
 const { canRemovePayment, paymentDifference, paymentState, unpaidRest } =
   await load("billPayments");
 const { saleTotals } = await load("saleValues");
+const { amountText, parseAmount } = await load("amount");
 
 const pay = (...amounts) => amounts.map((amount) => ({ amount }));
 
@@ -81,6 +82,20 @@ test("the payment window: the part that is not paid", () => {
   // A smaller bill has no rest.
   assert.equal(unpaidRest(29, null, bill(44, null)), 0);
   assert.equal(unpaidRest(29, 4, bill(44, 4, pay(40))), 0);
+});
+
+test("an amount field: digits, decimal signs, and limits", () => {
+  const read = (typed) => parseAmount(amountText(typed));
+  for (const [typed, amount] of [
+    ["320", 320], ["0", 0], ["", 0], ["12.", 12], ["12.5", 12.5], [".5", 0.5],
+    ["3,5", 3.5], ["3,50", 3.5], ["1,250", 1250], ["1,250.75", 1250.75], ["1,250,000", 1250000],
+    ["٣٢", 32], ["٣٫٥", 3.5], ["١٬٢٥٠٫٥", 1250.5], ["٣،٥", 3.5], ["۳۲", 32],
+    [" 32 $", 32], ["999999999", 999999999],
+    ["12.345", null], ["0,500", null], ["1.2.3", null], ["1,2,3", null], [".", null],
+    ["1000000000", null], ["6281006470101", null],
+  ])
+    assert.equal(read(typed), amount, typed);
+  assert.equal(amountText("٣٢ abc"), "32");
 });
 
 test("a payment before money was given back cannot be removed", () => {

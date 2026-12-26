@@ -136,7 +136,7 @@ export default function BillInfo({
             bill={bill}
             totals={totals}
             currency={currency}
-            canRemove={can.removePayment}
+            can={can}
             amountClass={amountClass}
           />
 

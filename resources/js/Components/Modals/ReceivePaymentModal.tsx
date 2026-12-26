@@ -6,10 +6,12 @@ import { IBill, IPaymentMethod } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
 import ID from "@/Utilities/ID";
 import Num from "@/Utilities/Num";
+import onLoginReload from "@/Utilities/onLoginReload";
 import ulid from "@/Utilities/ulid";
 import PrimaryMaterialBtn from "../Buttons/Material/PrimaryMaterialBtn";
 import SecondaryMaterialBtn from "../Buttons/Material/SecondaryMaterialBtn";
-import Input from "../Inputs/Input";
+import AmountInput from "../Inputs/AmountInput";
+import RadioOptions from "../Inputs/RadioOptions";
 import TemplateModal from "./TemplateModal";
 
 /**
@@ -31,8 +33,7 @@ export default function ReceivePaymentModal({
   const { owed } = totals;
   const currency = bill.currency ?? undefined;
   const amountRef = useRef<HTMLInputElement>(null);
-  /** The text of the field, so that "12." is possible while typing. */
-  const [amount, setAmount] = useState(String(owed));
+  const [amount, setAmount] = useState(owed);
   const [method, setMethod] = useState<IPaymentMethod>("cash");
   const [message, setMessage] = useState<string>();
   const [processing, setProcessing] = useState(false);
@@ -46,7 +47,7 @@ export default function ReceivePaymentModal({
   useEffect(() => {
     if (!isOpen || unconfirmed.current) return;
     id.current = ulid();
-    setAmount(String(owed));
+    setAmount(owed);
   }, [isOpen, owed]);
   useEffect(() => {
     if (isOpen && !unconfirmed.current) {
@@ -55,9 +56,8 @@ export default function ReceivePaymentModal({
     }
   }, [isOpen]);
 
-  const entered = Number(amount);
   /** Money that the customer gave above the debt. The payment is only the debt. */
-  const change = Number((entered - owed).toFixed(2));
+  const change = Number((amount - owed).toFixed(2));
 
   function refuse(text: string) {
     setMessage(text);
@@ -68,7 +68,10 @@ export default function ReceivePaymentModal({
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (processing) return;
-    if (!(entered > 0))
+    //The form is `noValidate`: the message is in the window, not in a bubble of the browser.
+    const input = amountRef.current;
+    if (input?.validity.customError) return refuse(input.validationMessage);
+    if (amount === 0)
       return refuse(t("Enter the amount that the customer pays now."));
     if (method === "digital" && change > 0)
       return refuse(
@@ -79,12 +82,19 @@ export default function ReceivePaymentModal({
       unconfirmed.current = true;
       setMessage(
         t(
-          "The server did not answer. The payment can be saved already. Select “Save payment” again: the same payment is not saved two times.",
+          "The server did not answer. The payment may already be saved. Select “Save payment” again: the same payment is not saved two times.",
         ),
       );
     };
+    const notSignedIn = () =>
+      alert(
+        t(
+          "Your sign-in ended, so the payment was not saved. Sign in, then enter the payment again.",
+        ),
+      );
     //No answer (for example the connection was lost), or an error page of a proxy.
     const stopListening = [
+      onLoginReload(notSignedIn),
       router.on("exception", ({ detail: { exception } }) => {
         if (axios.isAxiosError(exception) && !exception.response)
           notConfirmed();
@@ -98,12 +108,14 @@ export default function ReceivePaymentModal({
     setMessage(undefined);
     router.post(
       route("bill.payment.store", bill.id),
-      { id: id.current, amount: change > 0 ? owed : entered, method, owed },
+      { id: id.current, amount: change > 0 ? owed : amount, method, owed },
       {
         preserveScroll: true,
         onStart: () => setProcessing(true),
-        onSuccess: () => {
+        onSuccess: (page) => {
           unconfirmed.current = false;
+          //The answer is another page (the sign-in), and not the list or the bill.
+          if (!page.component.startsWith("Authenticated/Bill")) notSignedIn();
           requestClose();
         },
         onError: (errors) => {
@@ -144,15 +156,11 @@ export default function ReceivePaymentModal({
         {owed > 0 && (
           <>
             <div className="mt-4">
-              <Input
+              <AmountInput
                 ref={amountRef}
                 id="payment-amount"
                 name="amount"
                 label={t("Amount received")}
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
                 enterKeyHint="done"
                 autoFocus
                 className="block w-full text-xl"
@@ -165,8 +173,8 @@ export default function ReceivePaymentModal({
                 errorMsg={undefined}
                 hideError={undefined}
                 onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => {
-                  setAmount(e.target.value);
+                onAmount={(typed) => {
+                  setAmount(typed);
                   setMessage(undefined);
                 }}
               />
@@ -177,40 +185,29 @@ export default function ReceivePaymentModal({
                   {t("Change", { context: "money" })}:{" "}
                   <Amount currency={currency} amount={change} />
                 </>
-              ) : change < 0 && entered > 0 ? (
+              ) : change < 0 && amount > 0 ? (
                 <>
                   {t("The customer still owes")}:{" "}
                   <Amount currency={currency} amount={-change} />
                 </>
               ) : (
-                entered > 0 && t("The bill is then paid.")
+                amount > 0 && t("The bill is paid after this payment.")
               )}
             </p>
 
-            <fieldset className="mt-3" disabled={processing}>
-              <legend className="text-gray-700">{t("Payment method")}</legend>
-              <div className="flex flex-wrap gap-x-6">
-                {(["cash", "digital"] as const).map((value) => (
-                  <label
-                    key={value}
-                    className="flex min-h-[48px] cursor-pointer items-center gap-2 text-lg text-gray-800"
-                  >
-                    <input
-                      type="radio"
-                      name="method"
-                      value={value}
-                      checked={method === value}
-                      onChange={() => {
-                        setMethod(value);
-                        setMessage(undefined);
-                      }}
-                      className="h-5 w-5 border-gray-500 text-primary-600 focus:ring-primary-600"
-                    />
-                    {t(value === "cash" ? "Cash" : "Digital payment")}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+            <div className="mt-3">
+              <RadioOptions
+                legend="Payment method"
+                name="method"
+                options={{ cash: "Cash", digital: "Digital payment" }}
+                value={method}
+                onChange={(value) => {
+                  setMethod(value);
+                  setMessage(undefined);
+                }}
+                disabled={processing}
+              />
+            </div>
           </>
         )}
 
