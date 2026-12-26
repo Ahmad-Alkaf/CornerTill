@@ -65,7 +65,10 @@ Route::middleware(['auth', 'verified', 'subscribed'])->group(function () {
     Route::post('/inventory', [ProductController::class, 'store'])->name('product.store');
     Route::patch('/inventory/{product}', [ProductController::class, 'update'])->name('product.update');
     Route::delete('/inventory/{product}', [ProductController::class, 'destroy'])->name('product.destroy');
-    Route::Resource('bill', BillController::class)->only(['store', 'create', 'edit', 'update', 'destroy']);
+    Route::Resource('bill', BillController::class)->only(['store', 'create', 'edit', 'update']);
+    // A bill that is already deleted (a second window, a double click): show the list again, no error page.
+    Route::delete('/bill/{bill}', [BillController::class, 'destroy'])->name('bill.destroy')
+        ->missing(fn () => redirect()->back(303));
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

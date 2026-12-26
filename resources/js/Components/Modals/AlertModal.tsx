@@ -7,12 +7,14 @@ interface IAlertModal {
   buttons?: IModalButtons[];
   title: string;
   paragraph: string | ReactNode;
+  focusTitle?: boolean;
 }
 export default function AlertModal({
   icon,
   buttons,
   title,
   paragraph,
+  focusTitle,
   isOpen,
   requestClose,
 }: IAlertModal & {
@@ -39,6 +41,7 @@ export default function AlertModal({
       title={t(title)}
       buttons={buttons}
       open={isOpen}
+      focusTitle={focusTitle}
       closeModal={(clickedButtonText) => requestClose(clickedButtonText)}
       icon={
         templateIcon && (

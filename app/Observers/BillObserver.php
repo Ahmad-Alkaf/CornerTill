@@ -16,8 +16,7 @@ class BillObserver
         foreach ($bill_details as $bill_detail) {
             $product = $bill_detail->product;
             if (isset($product->stock)) {
-                $product->stock += $bill_detail->quantity;
-                $product->save();
+                $product->increment('stock', $bill_detail->quantity);
             }
         }
     }

@@ -41,7 +41,8 @@ class UserController extends Controller
         ]));
         $newUser->business_id = $request->user()->business_id;
         $newUser->save();
-        Mail::to($newUser)->send(new InviteAccountToBusiness($request->user(), $newUser));
+        // The email is queued: the queue worker does not know the language of this request.
+        Mail::to($newUser)->locale(app()->getLocale())->send(new InviteAccountToBusiness($request->user(), $newUser));
 
         return redirect()->back()->with('success', __('Successfully created. An invitation link sent to :email', ['email' => $newUser->email]));
     }

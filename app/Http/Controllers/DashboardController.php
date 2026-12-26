@@ -93,31 +93,29 @@ class DashboardController extends Controller
             . " * bill_details.quantity * (1 + COALESCE(bills.taxPercent, {$tax}))";
     }
 
-    private function calcSales()
+    /** The first moment of the 7 days that the dashboard shows: today and the 6 days before it. */
+    private function weekStart(): Carbon
     {
-        $res = request()->user()->business->bills()
-            ->selectRaw("DAY(bills.created_at) AS day, SUM({$this->saleAmountSql()}) AS daily_sales")
+        return Carbon::today()->subDays(6);
+    }
+
+    /** The sales amount (tax included) of the bills from $from, and before $before when it is given. */
+    private function salesAmount(Carbon $from, ?Carbon $before = null): float
+    {
+        return (float) request()->user()->business->bills()
             ->join('bill_details', 'bills.id', '=', 'bill_details.bill_id')
             ->leftJoin('products', 'products.id', '=', 'bill_details.product_id')
-            ->whereBetween('bills.created_at', [Carbon::now()->subDays(2), Carbon::now()])
-            ->groupBy('day')
-            ->orderByDesc('day')
-            ->get();
+            ->where('bills.created_at', '>=', $from)
+            ->when($before, fn ($query) => $query->where('bills.created_at', '<', $before))
+            ->selectRaw("SUM({$this->saleAmountSql()}) AS sales")
+            ->value('sales');
+    }
 
-        //if there is only sales for yesterday then $res[0] is yesterday which is not what expected below. So, we correct that.
-        if (count($res) == 1 && isset($res[0]?->day) && $res[0]->day != date('d')) {
-            $res[1] = $res[0];
-            unset($res[0]);
-        }
-
-        if (isset($res) && isset($res[0]?->daily_sales))
-            $salesToday = (float) $res[0]->daily_sales;
-        else
-            $salesToday = 0;
-
-        if (isset($res) && isset($res[1]?->daily_sales))
-            $salesYesterday = (float)$res[1]->daily_sales;
-        else $salesYesterday = 0;
+    private function calcSales()
+    {
+        // Each day has its own sum: a day without a sale is 0, not the sales of an older day.
+        $salesToday = $this->salesAmount(Carbon::today());
+        $salesYesterday = $this->salesAmount(Carbon::yesterday(), Carbon::today());
 
         if ($salesYesterday == 0 || $salesToday == 0)
             $increasePercentage = null;
@@ -127,22 +125,22 @@ class DashboardController extends Controller
         return ([$salesToday, $increasePercentage]);
     }
 
-    /**Calculate number of bills for each day of the current week.
+    /**Calculate number of bills for each of the last 7 days.
      * Ex: returns [1, 23, 34, 45, 55, 61, 7] where last number (7) is the current day, 61 is yesterday...
-     * The result should end with current week day.
+     * The result ends with the current day.
      * The sum of the array will be total number of bills created within last 7 days.
      */
     private function calcBillsDailyCount(): array
-    { //we call now()->subWeek()->addDay() because if today is friday then subWeek will get us to friday of the previous week. And we don't want that we want a week range with only one friday :)
+    {
         $res = request()->user()->business->bills()
-            ->whereBetween("created_at", [Carbon::now()->subWeek()->addDay(), Carbon::now()])
+            ->whereBetween("created_at", [$this->weekStart(), Carbon::now()])
             ->selectRaw("COUNT(*) as count, DAYOFWEEK(created_at) as day")
             ->groupBy("day")
             ->get();
 
         $dailyCounts = [0, 0, 0, 0, 0, 0, 0];
         foreach ($res as $dayCount) {
-            $dailyCounts[(($dayCount->day - 1) - date('w') + 6) % 7] = (int)$dayCount->count;
+            $dailyCounts[(($dayCount->day - 1) - Carbon::now()->dayOfWeek + 6) % 7] = (int)$dayCount->count;
         }
 
         return $dailyCounts;
@@ -154,13 +152,14 @@ class DashboardController extends Controller
             ->selectRaw("MONTH(bills.created_at) AS month, SUM({$this->saleAmountSql()}) AS month_sales")
             ->join('bill_details', 'bills.id', '=', 'bill_details.bill_id')
             ->leftJoin('products', 'products.id', '=', 'bill_details.product_id')
-            ->whereBetween('bills.created_at', [Carbon::now()->subYear()->addDay(), Carbon::now()])
+            // From the first day of a month: the same month of the last year is not in the current month.
+            ->whereBetween('bills.created_at', [Carbon::now()->startOfMonth()->subMonths(11), Carbon::now()])
             ->groupByRaw('month')
             ->get();
 
         $monthlySales = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         foreach ($res as $monthSales) {
-            $monthlySales[(($monthSales->month - 1) - date('m') + 12) % 12] = round((float)$monthSales->month_sales);
+            $monthlySales[(($monthSales->month - 1) - Carbon::now()->month + 12) % 12] = round((float)$monthSales->month_sales);
         }
 
         return $monthlySales;
@@ -168,8 +167,9 @@ class DashboardController extends Controller
 
     private function calcBillsCount(int $countThisWeek)
     {
+        // The same days and hours, one week earlier.
         $countLastWeek = request()->user()->business->bills()
-            ->whereBetween('created_at', [Carbon::now()->subWeeks(2)->addDay(), Carbon::now()->subWeek()])
+            ->whereBetween('created_at', [$this->weekStart()->subWeek(), Carbon::now()->subWeek()])
             ->count();
         if ($countLastWeek == 0 || $countThisWeek == 0)
             $increasePercentage = null;
@@ -182,7 +182,7 @@ class DashboardController extends Controller
     {
         $cashPaymentCount = request()->user()->business->bills()
             ->whereNotNull('cashReceived')
-            ->whereBetween('created_at', [Carbon::now()->subWeek()->addDay(), Carbon::now()])
+            ->whereBetween('created_at', [$this->weekStart(), Carbon::now()])
             ->count();
 
         if ($billsCountThisWeek > 0)

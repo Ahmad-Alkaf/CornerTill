@@ -7,6 +7,7 @@ use App\Http\Requests\Product\UpdateProductRequest;
 use App\Models\Product;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Gate;
@@ -105,7 +106,13 @@ class ProductController extends Controller
         }
 
         $oldImg = $product->img;
+        $stockChange = $request->integer('stockChange');
+        if ($stockChange !== 0)
+            unset($newProduct['stock']); // validated as "stock + change"; added below
         $product->update($newProduct);
+        // In SQL, so that a sale at the same time also counts.
+        if ($stockChange !== 0)
+            Product::whereKey($product->id)->update(['stock' => DB::raw("COALESCE(stock, 0) + ($stockChange)")]);
 
         // Delete the old file only after the new value is saved.
         if (isset($oldImg) && $oldImg !== $product->img) {

@@ -4,7 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Bill;
 use App\Models\Business;
+use App\Models\Product;
 use Inertia\Inertia;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -64,6 +67,7 @@ class BillController extends Controller
         // Only the copy for this page changes; the products are not saved.
         // A row that is not filled yet (productName NULL, see SaleValues) keeps the product values.
         foreach ($bill->bill_details as $detail) {
+            $this->addSoldStock($detail->product, $bill);
             if ($detail->productName === null)
                 continue;
             $detail->product->price = $detail->price;
@@ -84,13 +88,51 @@ class BillController extends Controller
         $products = $request->user()->business->products()->latest()
             ->filter($request->only('search', 'barcode'))
             ->paginate(30)->appends($request->all());
-        $createdUpdatedBillId = Session::get('createdUpdatedBillId');
+        if ($bill)
+            foreach ($products as $product)
+                $this->addSoldStock($product, $bill);
+        // The URL (see store()) and not only the session: a request of a second tab can
+        // use up the flash data before this page reads it.
+        $createdUpdatedBillId = $request->query('saved') ?? Session::get('createdUpdatedBillId');
         return Inertia::render('Authenticated/Checkout/index', [
             'products' => $products,
             'filter' => $request->only('search', 'barcode'),
             'bill' => $bill,
             'createdUpdatedBillId' => $createdUpdatedBillId,
+            'savedBefore' => $request->query('again') ? $this->savedBefore($request) : null,
         ]);
+    }
+
+    /**
+     * The bill that a cart already had when the cashier submitted it again (see
+     * answerForSavedBill()). The page shows it, because no new bill was made.
+     */
+    private function savedBefore(Request $request): ?array
+    {
+        $id = $request->query('saved');
+        $bill = is_string($id) ? $request->user()->business->bills()->with('bill_details')->find($id) : null;
+        return $bill ? [
+            'id' => $bill->id,
+            'total' => round($bill->bill_details->sum(fn ($line) => $line->price * $line->quantity) * (1 + $bill->taxPercent), 2),
+            'currency' => $bill->currency,
+            'cashReceived' => $bill->cashReceived,
+            'created_at' => $bill->created_at,
+            'samePayment' => $request->query('again') !== 'payment',
+        ] : null;
+    }
+
+    /**
+     * The stock that an edited bill can use: the stock now plus the quantity that
+     * the bill already took (store() gives it back). Without it, the page refused
+     * to put back an item that the cashier removed. A stock below 0 (more items sold
+     * than counted) counts as 0, so the bill can always keep its own quantity.
+     * Only the copy for the page changes.
+     */
+    private function addSoldStock(Product $product, Bill $bill): void
+    {
+        $sold = $bill->bill_details->where('product_id', $product->id)->sum('quantity');
+        if ($product->stock !== null && $sold > 0)
+            $product->stock = max($product->stock, 0) + $sold;
     }
 
     /**
@@ -103,6 +145,10 @@ class BillController extends Controller
      * product changes. An update keeps the tax rate, the currency, the date of the
      * sale, and the unit price and name of each product that was already in the
      * bill. Only a product that the update adds takes its current values.
+     *
+     * The page makes the ID of the new bill (`newId`) and sends the same ID when the
+     * cashier submits the same cart again, for example after a lost answer. Then the
+     * bill is not saved two times.
      */
     public function store(StoreBillRequest $request)
     {
@@ -110,9 +156,19 @@ class BillController extends Controller
         $user = $request->user();
         $business = $user->business;
 
+        // Before the checks: they are for a new bill, and this one can be saved already.
+        $newId = $validated['newId'] ?? null;
+        $savedBill = $newId === null ? null : Bill::with('bill_details')->find($newId);
+        if ($savedBill && $savedBill->business_id === $user->business_id)
+            return $this->answerForSavedBill($savedBill, $validated);
+        if ($savedBill)
+            $newId = null; // an ID of another business: the server makes a new one
+
         $oldBill = null;
-        if ($request->input('id')) {
-            $oldBill = Bill::with('bill_details')->findOrFail($request->input('id'));
+        if ($validated['id'] ?? null) {
+            $oldBill = Bill::with('bill_details')->find($validated['id']);
+            if (!$oldBill)
+                return $this->answerForReplacedBill($request, $newId);
             Gate::authorize('update', $oldBill);
         } else Gate::authorize('store', Bill::class);
 
@@ -137,12 +193,20 @@ class BillController extends Controller
             ];
         }
 
-        $createdBill = DB::transaction(function () use ($validated, $user, $business, $oldBill, $billDetails) {
+        $stockIds = $productIds->merge($oldLines->keys())->unique();
+        $saveBill = function () use ($validated, $user, $business, $oldBill, $billDetails, $stockIds, $newId) {
+            $this->lockProducts($stockIds);
+            // Another request replaced or deleted the bill after this one read it.
+            if ($oldBill && !$this->lockBill($oldBill))
+                return null;
+
             $bill = new Bill([
                 'cashReceived' => $validated['cashReceived'] ?? null,
                 'taxPercent' => $oldBill?->taxPercent ?? $business->taxPercent,
                 'currency' => $oldBill?->currency ?? $business->currency,
             ]);
+            if ($newId !== null)
+                $bill->id = $newId;
             $bill->business_id = $user->business_id;
             $bill->createdBy_id = $user->id;
             if ($oldBill)
@@ -153,12 +217,87 @@ class BillController extends Controller
             // Deleting the old bill gives its quantities back to the stock (BillObserver).
             $oldBill?->delete();
             return $bill;
-        });
+        };
+        try {
+            $createdBill = DB::transaction($saveBill);
+        } catch (UniqueConstraintViolationException $e) {
+            // A request with the same ID at the same moment was first: read its bill.
+            if ($newId === null)
+                throw $e;
+            return $this->store($request);
+        }
+        if (!$createdBill)
+            return $this->answerForReplacedBill($request, $newId);
 
-        return to_route('bill.create')->with([
-            'success' => $oldBill ? 'Successfully updated' : 'Successfully created',
-            'createdUpdatedBillId' => $createdBill->id,
+        return $this->answerWithBill($createdBill, $oldBill !== null);
+    }
+
+    private function answerWithBill(Bill $bill, bool $isUpdate): RedirectResponse
+    {
+        // The page keeps the cart when it gets no ID, so the ID must always arrive.
+        return to_route('bill.create', ['saved' => $bill->id])->with([
+            'success' => $isUpdate ? __('Successfully updated') : __('Successfully created'),
+            'createdUpdatedBillId' => $bill->id,
         ]);
+    }
+
+    /**
+     * An earlier request saved the bill of this cart. Nothing is saved now, and the
+     * page must tell it: the cashier can have changed the cart after that request, or
+     * the cart can be the one of the next customer, with the same items.
+     */
+    private function answerForSavedBill(Bill $bill, array $validated): RedirectResponse
+    {
+        $isUpdate = isset($validated['id']);
+        $quantities = fn ($lines) => collect($lines)->groupBy('product_id')
+            ->map(fn ($sameProduct) => (int) $sameProduct->sum('quantity'))->sortKeys()->all();
+        $cash = fn ($amount) => $amount === null ? null : round((float) $amount, 2);
+        $sameItems = $quantities($bill->bill_details) === $quantities($validated['bill_details']);
+        $samePayment = $cash($bill->cashReceived) === $cash($validated['cashReceived'] ?? null);
+        // The changes of an edited bill are in the saved bill.
+        if ($isUpdate && $sameItems && $samePayment)
+            return $this->answerWithBill($bill, true);
+        // In the URL, not in the session: a request of a second tab can use up the flash data.
+        if (!$isUpdate && $sameItems)
+            return to_route('bill.create', ['saved' => $bill->id, 'again' => $samePayment ? 'same' : 'payment']);
+
+        $number = ['number' => '#' . substr($bill->id, -8)];
+        $answer = ValidationException::withMessages([
+            'serverError' => $isUpdate
+                ? __('This bill was saved as :number, without your last changes. To change it, open :number on the Bills page.', $number)
+                : __('This cart was saved before your last changes, as bill :number. To correct that bill, open it on the Bills page. To save the cart as one more bill, submit it again.', $number),
+            // The page makes a new ID for the next Submit.
+            'newId' => 'used',
+        ]);
+        // The edit page of the old bill does not exist any more.
+        throw $isUpdate ? $answer->redirectTo(route('bill.index')) : $answer;
+    }
+
+    /** The bill to edit does not exist any more: an update replaces a bill, or it was deleted. */
+    private function answerForReplacedBill(StoreBillRequest $request, ?string $newId): RedirectResponse
+    {
+        // The first request of a double Submit can be the one that replaced it.
+        if ($newId !== null && Bill::whereKey($newId)->exists())
+            return $this->store($request);
+        // The edit page of this bill does not exist any more, so not back to it.
+        throw ValidationException::withMessages(['serverError' => __('This bill was changed or deleted in another window. Open it again on the Bills page.')])
+            ->redirectTo(route('bill.index'));
+    }
+
+    /**
+     * Each change of the stock by a bill locks the products first, in one sequence,
+     * and then the bill. So two requests at the same time wait for each other, and
+     * no request ends in a deadlock.
+     */
+    private function lockProducts(iterable $productIds): void
+    {
+        Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get(['id']);
+    }
+
+    /** False when the bill does not exist any more. */
+    private function lockBill(Bill $bill): bool
+    {
+        return Bill::whereKey($bill->id)->lockForUpdate()->first(['id']) !== null;
     }
 
     /**
@@ -168,7 +307,13 @@ class BillController extends Controller
     {
         Gate::authorize('delete', $bill);
 
-        $bill->delete();
-        return redirect()->back()->with('success', __('Successfully deleted'));
+        $productIds = $bill->bill_details()->pluck('product_id');
+        $deleted = DB::transaction(function () use ($bill, $productIds) {
+            $this->lockProducts($productIds);
+            // Only one request gives the quantities back to the stock (BillObserver).
+            return $this->lockBill($bill) && $bill->delete();
+        });
+        // Another request deleted or replaced the bill: the list shows the result.
+        return $deleted ? redirect()->back()->with('success', __('Successfully deleted')) : redirect()->back();
     }
 }

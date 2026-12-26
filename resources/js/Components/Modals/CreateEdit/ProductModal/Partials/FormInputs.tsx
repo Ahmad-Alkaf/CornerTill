@@ -18,10 +18,15 @@ export default function FormInputs({
 }) {
   const [priceIncludeTax, setPriceIncludeTax] = useState<boolean>(false);
   const [inputPrice, setInputPrice] = useState<number | null>(form.data.price);
+  //A price that was entered with the tax included is kept without the tax, with
+  //4 decimals (12.00 at 15% is 10.4348). Until the owner types a price, the
+  //field shows it with 2 decimals (the step of the field), and the form and the
+  //"Tax is included" box use the kept price.
+  const [priceTyped, setPriceTyped] = useState<boolean>(false);
   const taxPercent = usePage<AuthPageProps>().props.auth.business.taxPercent;
 
   function numbering(n: number | string | null) {
-    return n == null ? n : Number(Number(n).toFixed(8)); //database decimal type accept at most 8 fraction digits
+    return n == null || n === "" ? null : Number(Number(n).toFixed(8)); //database decimal type accept at most 8 fraction digits
   }
 
   const { t } = useTranslation();
@@ -49,18 +54,30 @@ export default function FormInputs({
           id="price"
           label="Price"
           type="number"
+          //Without a step the browser accepts only whole numbers (step 1). The
+          //database keeps 2 decimals.
+          step="0.01"
           inputMode="decimal"
           autoComplete="off"
           name="price"
-          value={inputPrice ?? undefined}
+          value={
+            inputPrice == null
+              ? ""
+              : priceTyped
+                ? inputPrice
+                : Number(Number(inputPrice).toFixed(2))
+          }
           className="mt-1 block w-full"
           disabled={modalAction.state === "show" || form.processing}
           onChange={(e) => {
             const v = numbering(e.target.value);
+            setPriceTyped(true);
             setInputPrice(v);
             form.setData(
               "price",
-              numbering(priceIncludeTax ? (v ?? 0) / (1 + taxPercent) : v),
+              numbering(
+                priceIncludeTax && v != null ? v / (1 + taxPercent) : v,
+              ),
             );
           }}
           errorMsg={form.errors.price}
@@ -111,10 +128,17 @@ export default function FormInputs({
           label="Stock"
           type="number"
           name="stock"
-          value={form.data.stock ?? undefined}
+          value={form.data.stock ?? ""}
           className="mt-1 block w-full"
           disabled={modalAction.state === "show" || form.processing}
-          onChange={(e) => form.setData("stock", Number(e.target.value))}
+          //An empty field is a product without a stock count, not a stock of 0
+          //(the checkout does not sell a product with a stock of 0).
+          onChange={(e) =>
+            form.setData(
+              "stock",
+              e.target.value === "" ? null : Number(e.target.value),
+            )
+          }
           errorMsg={form.errors.stock}
           hideError={form.isDirty("stock")}
           required={false}
