@@ -35,12 +35,18 @@ return new class extends Migration
         if (!Schema::hasTable('bill_payments'))
             Schema::create('bill_payments', function (Blueprint $table) {
                 $table->ulid('id')->primary();
-                $table->foreignUlid('bill_id')->constrained()->restrictOnDelete();
+                $table->ulid('bill_id');
                 $table->decimal('amount', 20, 2); // below 0: money that the shop gave back
                 $table->string('method', 10); // cash, digital
                 $table->timestamps();
-                $table->index('created_at');
             });
+        // Each one alone: a stop can come between any two statements.
+        if (Schema::getForeignKeys('bill_payments') === [])
+            Schema::table('bill_payments', fn (Blueprint $table) => $table->foreign('bill_id')->references('id')->on('bills')->restrictOnDelete());
+        if (!Schema::hasIndex('bill_payments', ['bill_id']))
+            Schema::table('bill_payments', fn (Blueprint $table) => $table->index('bill_id'));
+        if (!Schema::hasIndex('bill_payments', ['created_at']))
+            Schema::table('bill_payments', fn (Blueprint $table) => $table->index('created_at'));
 
         SaleValues::fillMissing();
 

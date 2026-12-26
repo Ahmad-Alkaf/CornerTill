@@ -6,6 +6,7 @@ import billTotals from "@/Utilities/billTotals";
 import PaymentStatus from "@/Components/PaymentStatus";
 import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
 import ID from "@/Utilities/ID";
+import { ID_LENGTH } from "@/Utilities/Constant";
 import { PropsWithChildren, useMemo, useState } from "react";
 import { usePage } from "@inertiajs/react";
 import { Tooltip } from "@material-tailwind/react";
@@ -37,6 +38,9 @@ export default function Product({ bill, onReceivePayment }: PropsProduct) {
       {totals.owed > 0 && (
         <SecondaryMaterialBtn
           className="min-h-[40px] whitespace-nowrap"
+          aria-label={t("Receive payment, bill {{number}}", {
+            number: "#" + bill.id.slice(-ID_LENGTH),
+          })}
           onClick={onReceivePayment}
         >
           Receive payment

@@ -36,6 +36,11 @@ class BillController extends Controller
         ])
             ->filter($request->only('search', 'product', 'unpaid'))
             ->paginate(15)->appends($request->all());
+        // The only bill of the last page was paid or deleted: show the page before it.
+        if ($bills->currentPage() > $bills->lastPage()) {
+            $request->session()->reflash(); // the message of the payment
+            return redirect($bills->url($bills->lastPage()));
+        }
 
         return Inertia::render('Authenticated/Bills/index', [
             'bills' => $bills,
@@ -288,7 +293,7 @@ class BillController extends Controller
      */
     private function checkTotal(int|float|string|null $shown, float $total): void
     {
-        if ($shown !== null && abs(Money::cents($shown) - Money::cents($total)) > 1)
+        if ($shown !== null && Money::cents($shown) !== Money::cents($total))
             throw ValidationException::withMessages([
                 'serverError' => __('A price changed while this cart was open. The total is :total now. Check it, then submit the cart again.', ['total' => Money::format(Money::cents($total))]),
                 // The page reads the prices again.

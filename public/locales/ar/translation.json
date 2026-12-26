@@ -943,6 +943,7 @@
     "Oldest": "الأقدم",
     "No unpaid bills. All customers have paid.": "لا توجد فواتير غير مدفوعة. كل العملاء دفعوا.",
     "Receive payment": "استلام دفعة",
+    "Receive payment, bill {{number}}": "استلام دفعة، الفاتورة {{number}}",
     "Save payment": "حفظ الدفعة",
     "Amount received": "المبلغ المستلم",
     "Payment method": "طريقة الدفع",

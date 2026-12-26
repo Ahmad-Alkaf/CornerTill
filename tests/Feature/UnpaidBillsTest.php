@@ -8,14 +8,18 @@ use App\Models\Business;
 use App\Models\Product;
 use App\Models\User;
 use App\Support\SaleValues;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -140,6 +144,29 @@ class UnpaidBillsTest extends TestCase
     {
         $this->sell(320);
         $this->assertSame([[], ['count' => 0, 'oldest' => null, 'amounts' => []]], $this->unpaid());
+    }
+
+    public function test_the_last_bill_of_a_page_goes_away_and_the_page_before_it_opens(): void
+    {
+        for ($i = 0; $i < 17; $i++) {
+            $this->travel(1)->minutes();
+            $bills[] = $this->sell(0, 1);
+        }
+        $page2 = route('bill.index', ['unpaid' => 1, 'page' => 2]);
+        $this->delete(route('bill.destroy', $bills[16]))->assertSessionHasNoErrors();
+
+        // 16 bills are left: the payment of the newest one empties page 2.
+        $this->from($page2)->followingRedirects()->post(route('bill.payment.store', $bills[15]), [
+            'id' => '01jxs0000000000000000000aa', 'amount' => 32, 'method' => 'cash', 'owed' => 32,
+        ])->assertInertia(fn (Assert $page) => $page->has('bills.data', 15)->where('bills.current_page', 1)
+            ->where('filter.unpaid', '1')->where('unpaid.count', 15)
+            ->where('flash.success', 'Payment saved. The bill is paid.')->etc());
+
+        // The same for "Delete" in the list of all bills (16 bills).
+        $this->from(route('bill.index', ['page' => 2]))->followingRedirects()->delete(route('bill.destroy', $bills[0]))
+            ->assertInertia(fn (Assert $page) => $page->has('bills.data', 15)->where('bills.current_page', 1)->etc());
+        // A search with no result stays an empty page.
+        $this->get(route('bill.index', ['search' => 'nothing']))->assertOk()->assertInertia(fn (Assert $page) => $page->has('bills.data', 0)->etc());
     }
 
     public function test_payments_keep_the_bill_its_number_and_its_link(): void
@@ -329,11 +356,14 @@ class UnpaidBillsTest extends TestCase
         ];
     }
 
-    public function test_a_payment_before_money_was_given_back_cannot_be_removed(): void
+    /** @param int $minutes 0: the edit is in the same second as the payment */
+    #[TestWith([1])]
+    #[TestWith([0])]
+    public function test_a_payment_before_money_was_given_back_cannot_be_removed(int $minutes): void
     {
         $old = $this->sell(100);
         $this->pay($old, 220, 220);
-        $this->travel(1)->minutes();
+        $this->travel($minutes)->minutes();
         $this->submit(100, 5, ['id' => $old->id, 'payments' => $old->payments()->get(['id'])->toArray()]);
         $new = Bill::sole();
 
@@ -417,6 +447,25 @@ class UnpaidBillsTest extends TestCase
         $cards = $this->dashboardCards();
         $this->assertEquals(156, $cards['credit']['receivedToday']);
         $this->assertSame(0, $cards['credit']['unpaid']['count']);
+
+        // The payments of an earlier day are not in "Received today", and after 7 days not in the cash share.
+        $this->travelTo('2026-06-22 10:00:00');
+        $this->assertEquals(0, $this->dashboardCards()['credit']['receivedToday']);
+        $this->travelTo('2026-06-28 10:00:00');
+        $this->pay($this->sell(0), 80, 320)->assertSessionHasNoErrors();
+        $this->assertEquals(100, $this->dashboardCards()['cashPaymentPercentage']);
+    }
+
+    public function test_the_cash_share_is_between_0_and_100(): void
+    {
+        $bill = $this->sell(100);
+        $this->pay($bill, 220, 220, ['method' => 'digital']);
+        $this->travelTo('2026-06-27 10:00:00');
+        // In these 7 days, the shop gave back more digital money than it received.
+        $this->submit(100, 5, ['id' => $bill->id, 'payments' => $bill->payments()->get(['id'])->toArray()])->assertSessionHasNoErrors();
+        $this->sell(320);
+
+        $this->assertEquals(100, $this->dashboardCards()['cashPaymentPercentage']);
     }
 
     public function test_the_dashboard_does_not_count_another_business(): void
@@ -451,15 +500,18 @@ class UnpaidBillsTest extends TestCase
         $this->assertEquals(['$' => 220.0, '€' => 20.0], $amounts);
     }
 
-    public function test_a_price_that_changed_while_the_cart_was_open_makes_no_debt(): void
+    /** The second price changes the total by one cent. */
+    #[TestWith([33, 330])]
+    #[TestWith([32.001, 320.01])]
+    public function test_a_price_that_changed_while_the_cart_was_open_makes_no_debt(float $price, float $total): void
     {
-        $this->rice->update(['price' => 33]);
+        $this->rice->update(['price' => $price]);
 
         $this->submit(320, 10, ['total' => 320])->assertSessionHasErrors(['serverError', 'total']);
-        $this->assertStringContainsString('The total is 330 now', session('errors')->first('serverError'));
+        $this->assertStringContainsString("The total is {$total} now", session('errors')->first('serverError'));
         $this->assertSame(0, Bill::count());
 
-        $this->submit(330, 10, ['total' => 330])->assertSessionHasNoErrors();
+        $this->submit($total, 10, ['total' => $total])->assertSessionHasNoErrors();
         $this->assertSame([], $this->unpaid()[0]);
     }
 
@@ -470,6 +522,10 @@ class UnpaidBillsTest extends TestCase
 
         $this->get(route('bill.create', ['saved' => '01jxs0000000000000000000aa', 'again' => 'same']))
             ->assertInertia(fn (Assert $page) => $page->where('savedBefore.total', 320)->where('savedBefore.owed', 220)->etc());
+
+        $this->pay(Bill::sole(), 70, 220)->assertSessionHasNoErrors();
+        $this->get(route('bill.create', ['saved' => '01jxs0000000000000000000aa', 'again' => 'same']))
+            ->assertInertia(fn (Assert $page) => $page->where('savedBefore.owed', 150)->etc());
     }
 
     /** The browser and the server must have the same total, or a paid bill shows a debt of a cent. */
@@ -483,10 +539,17 @@ class UnpaidBillsTest extends TestCase
         }
     }
 
+    private function migration(): Migration
+    {
+        // On MySQL, a change of the schema ends the transaction of the test: the next test needs a new database.
+        RefreshDatabaseState::$migrated = false;
+        return require database_path('migrations/9-2026_12_26_000000_add_bill_payments.php');
+    }
+
     public function test_the_migration_shows_the_debts_of_old_bills(): void
     {
         $this->owner->business->update(['taxPercent' => 0.15]);
-        $migration = require database_path('migrations/9-2026_12_26_000000_add_bill_payments.php');
+        $migration = $this->migration();
         $migration->down();
         $this->assertFalse(Schema::hasTable('bill_payments') || Schema::hasColumn('bills', 'total'));
         $migration->down(); // safe to run again
@@ -514,6 +577,34 @@ class UnpaidBillsTest extends TestCase
         $this->pay(Bill::find($ids['nothing']), 1.49, 1.49)->assertSessionHasNoErrors();
     }
 
+    /** MySQL saves each statement of a migration at once, so a stop can come between any two of them. */
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function test_the_migration_continues_after_a_stop(bool $hasForeignKey): void
+    {
+        $bill = $this->sell(100);
+        $migration = $this->migration();
+        $migration->down();
+        Schema::create('bill_payments', function (Blueprint $table) use ($hasForeignKey) {
+            $table->ulid('id')->primary();
+            $table->ulid('bill_id');
+            $table->decimal('amount', 20, 2);
+            $table->string('method', 10);
+            $table->timestamps();
+            if ($hasForeignKey)
+                $table->foreign('bill_id')->references('id')->on('bills')->restrictOnDelete();
+        });
+
+        $migration->up();
+
+        $this->assertCount(1, Schema::getForeignKeys('bill_payments'));
+        $this->assertTrue(Schema::hasIndex('bill_payments', ['bill_id']) && Schema::hasIndex('bill_payments', ['created_at']));
+        $this->assertTrue(Schema::hasIndex('bills', 'bills_sales_index'));
+        $this->pay($bill, 20, 220)->assertSessionHasNoErrors();
+        $this->expectException(QueryException::class);
+        DB::table('bills')->where('id', $bill->id)->delete();
+    }
+
     /** The old container of a rolling deploy writes a bill without its total. The hourly command fills it. */
     public function test_a_bill_without_a_stored_total_is_filled(): void
     {
@@ -526,5 +617,22 @@ class UnpaidBillsTest extends TestCase
 
         $this->assertSame(320.0, $bill->fresh()->total);
         $this->assertSame([$bill->id], $this->unpaid()[0]);
+    }
+
+    /** 8.84 + 0.837 + 2.658 is 12.33 on the receipt; in the other direction, the browser gets 12.34. */
+    public function test_the_fill_adds_the_lines_in_the_sequence_of_the_receipt(): void
+    {
+        $bill = $this->sell(20, 1);
+        DB::table('bill_details')->where('bill_id', $bill->id)->delete();
+        foreach ([8.84, 0.837, 2.658] as $i => $price)
+            DB::table('bill_details')->insert([
+                'id' => "01jxs0000000000000000000a{$i}", 'quantity' => 1, 'price' => $price, 'productName' => 'Rice',
+                'product_id' => $this->rice->id, 'bill_id' => $bill->id, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        DB::table('bills')->where('id', $bill->id)->update(['total' => null]);
+
+        $this->artisan('bills:fill-sale-values')->assertSuccessful();
+
+        $this->assertSame(12.33, $bill->fresh()->total);
     }
 }

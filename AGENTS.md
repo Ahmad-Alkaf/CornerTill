@@ -26,7 +26,7 @@ English and Arabic (right to left). README, "Language", has the rules for the la
 ## Checks
 
 - `npm run build` (`tsc`, then `vite build`). There is no lint script.
-- `npm test` (Node test runner, `tests/js/`): the amounts of the receipt (`resources/js/Utilities/saleValues.ts`).
+- `npm test` (Node test runner, `tests/js/`): the amounts of the receipt (`resources/js/Utilities/saleValues.ts`), and what a customer paid and still owes (`billPayments.ts`). `tests/sale-totals.json` holds totals that the browser and the server must calculate the same; the PHP tests read it also.
 - `php artisan test` (PHPUnit, `tests/Feature/`). The devbox has no PHP: run the tests in Docker with the `php-base` stage of the `Dockerfile` (PHP 8.4, the same as CI):
 
   ```shell
