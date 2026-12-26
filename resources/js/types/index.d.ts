@@ -75,6 +75,8 @@ export interface ICreateBill {
    * payment window keeps the payment that was submitted. */
   submittedCart?: string;
   cashReceived: number | null;
+  /** The cashier selected "Customer pays later": the cash can be less than the total. */
+  payLater?: boolean;
   bill_details: ICreateBillDetail[];
 }
 
@@ -89,6 +91,28 @@ export interface IBill extends ICreateBill, BasicModel {
   taxPercent: number | null;
   /** Currency of the sale. Null only if the business had none. */
   currency: string | null;
+  /** What the customer had to pay, tax included. Null only for a bill that is not filled yet. */
+  total: number | null;
+  /** The payments after the sale, the oldest first. The payment at the sale is `cashReceived`. */
+  payments?: IBillPayment[];
+}
+
+export type IPaymentMethod = "cash" | "digital";
+
+export interface IBillPayment {
+  id: string;
+  /** Below 0: money that the shop gave back after an edit made the bill smaller. */
+  amount: number;
+  method: IPaymentMethod;
+  created_at: string;
+}
+
+/** What all customers still owe, with one amount for each currency. */
+export interface IUnpaidBills {
+  count: number;
+  /** Date of the oldest bill that is not paid. */
+  oldest: string | null;
+  amounts: { currency: string | null; amount: number }[];
 }
 
 export interface ICreateBillDetail {
@@ -183,7 +207,10 @@ export interface IFilterProduct extends IFilter {
   "stock-lowest";
 }
 
-export interface IFilterBill extends IFilter { }
+export interface IFilterBill extends IFilter {
+  /** "1": only the bills that are not paid. */
+  unpaid?: string;
+}
 
 export interface IFilterCheckout extends IFilter {
   barcode: string;
@@ -195,7 +222,8 @@ export interface IDashboard {
     sales: { value: number; increase: number }; //Total amount of bills' total-price (tax included) (last 24 hours)
     bills: { value: number; increase: number }; //number of bills (last 7 days)
     productsCount: number; //number of products (all time).
-    cashPaymentPercentage: number; //percentage of using cash payment method (last 7 days)
+    cashPaymentPercentage: number; //percentage of the received money that was cash (last 7 days)
+    credit: { receivedToday: number; unpaid: IUnpaidBills } | null; //null: the shop never sold on credit
   };
   charts: {
     billsDailyCount: [number, number, number, number, number, number, number];

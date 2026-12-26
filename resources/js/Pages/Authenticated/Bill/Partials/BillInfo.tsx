@@ -1,10 +1,12 @@
 import KeyValue from "@/Utilities/KeyValue";
-import { IBill } from "@/types";
+import { IBill, IUser } from "@/types";
 import React, { useMemo } from "react";
 import BillDetailsTable from "./BillDetailsTable";
 import ID from "@/Utilities/ID";
 import Num from "@/Utilities/Num";
-import { saleTotals, saleUnitPrice } from "@/Utilities/saleValues";
+import billTotals from "@/Utilities/billTotals";
+import PaymentInfo from "./PaymentInfo";
+import OpenPaymentBar from "./OpenPaymentBar";
 import QRCode from "react-qr-code";
 import FromDate from "@/Utilities/FromDate";
 import Logo from "@/Components/Logo/Logo";
@@ -15,7 +17,14 @@ import { useTranslation } from "react-i18next";
 //next line as one piece.
 const amountClass = "print-narrow:inline-block";
 
-export default function BillInfo({ bill }: { bill: IBill }) {
+export default function BillInfo({
+  bill,
+  user,
+}: {
+  bill: IBill;
+  /** Null: the customer, or another person with the link, reads the receipt. */
+  user: IUser | null;
+}) {
   if (!bill.business)
     throw new Error("Business expected to be defined got:" + bill.business);
 
@@ -23,21 +32,17 @@ export default function BillInfo({ bill }: { bill: IBill }) {
   const taxPercent = bill.taxPercent ?? bill.business.taxPercent;
   const currency = bill.currency ?? bill.business.currency;
   const totals = useMemo(
-    () =>
-      saleTotals(
-        bill.bill_details.map((d) => ({
-          price: saleUnitPrice(d),
-          quantity: d.quantity,
-        })),
-        taxPercent,
-      ),
-    [bill.bill_details, taxPercent],
+    () => billTotals(bill, taxPercent),
+    [bill, taxPercent],
   );
 
   const { t } = useTranslation();
 
   return (
     <div className="flex min-h-screen flex-col items-center pt-6 print:pt-0 sm:justify-center sm:pt-0">
+      {user?.business_id === bill.business_id && (
+        <OpenPaymentBar bill={bill} totals={totals} currency={currency} />
+      )}
       <div className="mt-6 w-full overflow-hidden bg-white px-6 pb-2 pt-4 shadow-md print:mt-4 print:overflow-visible print:px-0 print-narrow:text-sm sm:max-w-md sm:rounded-lg">
         <section className="space-y-4">
           <header className="print:[overflow-wrap:anywhere]">
@@ -77,7 +82,10 @@ export default function BillInfo({ bill }: { bill: IBill }) {
               k={t("Date")}
               v={
                 <span>
-                  {new Date(bill.created_at).toLocaleDateString("en-ca")}
+                  {/* <bdi>: in Arabic, year-month-day as in the list of the payments. */}
+                  <bdi>
+                    {new Date(bill.created_at).toLocaleDateString("en-ca")}
+                  </bdi>
                   <span className="print:hidden">
                     {" "}
                     ({<FromDate date={bill.created_at} />})
@@ -133,38 +141,13 @@ export default function BillInfo({ bill }: { bill: IBill }) {
               valueClassName={"!text-primary-700 " + amountClass}
             />
           </section>
-          <section>
-            <KeyValue
-              k="Received"
-              valueClassName={amountClass}
-              v={
-                <Num
-                  amount={bill.cashReceived}
-                  noAmount={t("Digital Payment")}
-                  currency={currency}
-                  showCurrency
-                />
-              }
-            />
-            {bill.cashReceived &&
-              <KeyValue
-                k="Remaining"
-                valueClassName={amountClass}
-                v={
-                  <Num
-                    amount={
-                      bill.cashReceived === null
-                        ? null
-                        : bill.cashReceived - totals.total
-                    }
-                    noAmount="Digital Payment"
-                    currency={currency}
-                    showCurrency
-                  />
-                }
-              />
-            }
-          </section>
+          <PaymentInfo
+            bill={bill}
+            totals={totals}
+            currency={currency}
+            user={user}
+            amountClass={amountClass}
+          />
 
           <section className="flex justify-center">
             {/* Without the query string: the receipt printed after a sale has

@@ -39,7 +39,7 @@ export default function Bill({
     <>
       <Head title={t("Simplified Invoice")} />
       <GuestAuthLayout user={user} header={<BillHeader bill={bill} />}>
-        <BillInfo bill={bill} />
+        <BillInfo bill={bill} user={user} />
       </GuestAuthLayout>
     </>
   );

@@ -3,14 +3,18 @@ import AlertModal from "../../AlertModal";
 import { IBill } from "@/types";
 import { router } from "@inertiajs/react";
 import ID from "@/Utilities/ID";
+import Num from "@/Utilities/Num";
+import { IBillTotals } from "@/Utilities/billTotals";
 import { useTranslation } from "react-i18next";
 
 export default function DeleteConfirmBillModal({
   bill,
+  totals,
   isOpen,
   requestClose,
 }: {
   bill: IBill;
+  totals: IBillTotals;
   isOpen: boolean;
   requestClose: (clickedButtonText?: string) => any;
 }) {
@@ -37,6 +41,23 @@ export default function DeleteConfirmBillModal({
       paragraph={
         <span className="space-y-1">
           {t("You are about to delete the bill")} <ID id={bill.id} />
+          {totals.owed > 0 && (
+            <span className="block font-semibold text-gray-900">
+              {t("Customer owes")}:{" "}
+              <Num
+                amount={totals.owed}
+                showCurrency
+                currency={bill.currency ?? undefined}
+              />
+              {". "}
+              {t("This debt is deleted too.")}
+            </span>
+          )}
+          {(bill.payments ?? []).length > 0 && (
+            <span className="block">
+              {t("The payments of this bill are deleted too.")}
+            </span>
+          )}
         </span>
       }
       buttons={[

@@ -1,5 +1,5 @@
 import { AuthPageProps, IBill, ICreateBill } from "@/types";
-import { AnchorHTMLAttributes, FormEvent, useRef } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import TemplateModal from "../TemplateModal";
 import FormFields from "./Partials/FormFields";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
@@ -10,7 +10,9 @@ import { router, usePage } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
 import { keepCart } from "@/Utilities/keptCart";
 import ulid from "@/Utilities/ulid";
-import { cartKey } from "@/Utilities/cartTotal";
+import cartTotal, { cartKey } from "@/Utilities/cartTotal";
+import { paymentDifference } from "@/Utilities/billPayments";
+import refreshCart from "@/Utilities/refreshCart";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 
 export default function CheckoutModal({
@@ -24,10 +26,20 @@ export default function CheckoutModal({
 }) {
   const taxPercent = useSaleTaxPercent(form.data);
   const linkRef = useRef<HTMLAnchorElement>(null);
-  const page = usePage<AuthPageProps<{ createdUpdatedBillId?: string }>>().props;
+  const page =
+    usePage<AuthPageProps<{ createdUpdatedBillId?: string; bill?: IBill }>>()
+      .props;
   const businessId = page.auth.business.id;
   //The bill of the last sale can still be in the URL of this page.
   const lastBillId = page.createdUpdatedBillId;
+  /** The payments after the sale of the edited bill. */
+  const laterPayments = page.bill?.payments ?? [];
+  const total = cartTotal(form.data.bill_details, taxPercent);
+  const [showUnpaid, setShowUnpaid] = useState(false);
+  useEffect(
+    () => setShowUnpaid(false),
+    [isShow, form.data.cashReceived, form.data.payLater],
+  );
   function printBillIfApplicable(billId: string) {
     const isApplicable = JSON.parse(
       localStorage.getItem("printOnSubmit") ?? "true",
@@ -47,6 +59,15 @@ export default function CheckoutModal({
   }
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
+
+    //A debt is a decision of the cashier, not a typing error.
+    const { cashReceived, payLater } = form.data;
+    if (
+      cashReceived !== null &&
+      !payLater &&
+      paymentDifference(total, cashReceived, laterPayments) < 0
+    )
+      return setShowUnpaid(true);
 
     const notConfirmed = () =>
       alert(
@@ -81,6 +102,16 @@ export default function CheckoutModal({
       "submittedCart",
       cartKey(form.data.bill_details, taxPercent),
     );
+    //What this window shows: the server refuses the bill when a price or a payment
+    //changed in another window.
+    form.transform(
+      (data) =>
+        ({
+          ...data,
+          total,
+          payments: laterPayments.map(({ id }) => ({ id })),
+        }) as typeof data,
+    );
     form.post(route(`bill.store`), {
       //A new, empty cart after a sale. When the server refuses the bill, the cart
       //stays, so that the cashier can correct it.
@@ -112,10 +143,18 @@ export default function CheckoutModal({
       onError: (e) => {
         console.error(e);
         //The form shows only the error of Cash Received.
-        const { cashReceived, newId, ...others } = e as Record<string, string>;
+        const { cashReceived, newId, total, ...others } = e as Record<
+          string,
+          string
+        >;
         //The ID has a bill already: the next Submit makes one more bill. (For an
         //edited bill, the server opens the Bills page.)
         if (newId) form.setData("newId", ulid());
+        //A price changed: the cart shows the new prices, and the payment starts again.
+        if (total) {
+          refreshCart(form, page.bill);
+          requestClose();
+        }
         const message = others.serverError ?? Object.values(others)[0];
         if (message) alert(message);
       },
@@ -140,7 +179,11 @@ export default function CheckoutModal({
         closeModal={() => requestClose()}
       >
         <form className="mt-3" onSubmit={handleSubmit}>
-          <FormFields form={form} />
+          <FormFields
+            form={form}
+            laterPayments={laterPayments}
+            showUnpaid={showUnpaid}
+          />
 
           <div className="mt-4 flex flex-col gap-4 sm:flex-row-reverse">
             <PrimaryMaterialBtn type="submit" disabled={form.processing}>

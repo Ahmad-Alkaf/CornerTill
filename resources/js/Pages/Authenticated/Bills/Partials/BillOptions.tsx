@@ -6,12 +6,15 @@ import { IBill, IUser } from "@/types";
 import DeleteConfirmBillModal from "@/Components/Modals/CreateEdit/BillModal/DeleteConfirmBillModal";
 import { FaPrint } from "react-icons/fa6";
 import { useTranslation } from "react-i18next";
+import { IBillTotals } from "@/Utilities/billTotals";
 
 export default function BillOptions({
   bill,
+  totals,
   user,
 }: {
   bill: IBill;
+  totals: IBillTotals;
   user: IUser;
 }) {
   const [openConfirmDeleteModal, setOpenConfirmDeleteModal] =
@@ -81,6 +84,7 @@ export default function BillOptions({
       <DeleteConfirmBillModal
         key="billsBillOptionsDeleteConfirmBill"
         bill={bill}
+        totals={totals}
         isOpen={openConfirmDeleteModal}
         requestClose={() => setOpenConfirmDeleteModal(false)}
       />
