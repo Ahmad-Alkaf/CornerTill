@@ -62,11 +62,8 @@ export default function Bills({
         />
       )}
       <div className="flex min-h-[75vh] flex-col justify-between">
-        {/* Overflow classes will set the position to relative, and this cause a problem
-      when rendering the dropdown content, it will render inside the table so
-      last item will not be shown because dropdown content is display below the
-      item and that is outside the table */}
-        <div className="mx-auto w-full overflow-x-auto overflow-y-hidden pb-36 pt-6 md:w-11/12 ">
+        {/* The menu of a row is not cut off here: it is `fixed` (Dropdown.Content, inScroller). */}
+        <div className="mx-auto w-full overflow-x-auto overflow-y-hidden pb-6 pt-6 md:w-11/12 ">
           <UnpaidSummary unpaid={unpaid} customers={customers} filter={filter} />
           <Card
             className="w-full min-w-fit rounded-md"

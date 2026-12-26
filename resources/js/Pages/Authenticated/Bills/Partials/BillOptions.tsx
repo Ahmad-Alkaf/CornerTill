@@ -33,7 +33,7 @@ export default function BillOptions({
           </div>
         </Dropdown.Trigger>
 
-        <Dropdown.Content>
+        <Dropdown.Content inScroller>
           <Dropdown.Link href={route("bill.show", bill.id)}>
             <div className="flex items-center gap-3">
               <FaList className="text-base text-gray-800" />
