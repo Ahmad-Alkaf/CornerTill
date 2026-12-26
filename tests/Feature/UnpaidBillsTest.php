@@ -20,6 +20,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -786,6 +787,44 @@ class UnpaidBillsTest extends TestCase
         $this->pay($bill, 20, 220)->assertSessionHasNoErrors();
         $this->expectException(QueryException::class);
         DB::table('bills')->where('id', $bill->id)->delete();
+    }
+
+    /** A stop after each statement, one time. SQLite makes a key with other statements, so there only the columns. */
+    public function test_the_migration_continues_after_a_stop_anywhere(): void
+    {
+        $this->sell(100);
+        $migration = $this->migration();
+        $schema = fn () => array_map(fn ($table) => [Schema::getColumns($table), Schema::getIndexes($table), Schema::getForeignKeys($table)], ['bills', 'bill_payments']);
+        $migration->down();
+        if (DB::getDriverName() !== 'sqlite')
+            DB::rollBack(); // the change of the schema ended the transaction of the test: the fill needs a real one
+        $migration->up();
+        $complete = $schema();
+
+        $left = null; // the statements until the stop; null: no stop
+        DB::listen(function ($query) use (&$left) {
+            if ($left !== null && !preg_match('/^(select|pragma)/i', $query->sql) && --$left === 0)
+                throw new RuntimeException('stop');
+        });
+        $last = DB::getDriverName() === 'sqlite' ? 3 : 100;
+        for ($stops = 0; $stops < $last; $stops++) {
+            $migration->down();
+            DB::table('bills')->update(['updated_at' => '2026-06-01 00:00:00']);
+            $left = $stops + 1;
+            try {
+                $migration->up();
+                break; // no statement is left
+            } catch (RuntimeException $e) {
+                $this->assertSame('stop', $e->getMessage());
+            } finally {
+                $left = null;
+            }
+            $migration->up();
+
+            $this->assertEquals($complete, $schema(), "after statement {$stops}");
+            $this->assertSame([320.0, 220.0], [Bill::sole()->total, $this->owed(Bill::sole())]);
+        }
+        $this->assertGreaterThanOrEqual(DB::getDriverName() === 'sqlite' ? 3 : 8, $stops);
     }
 
     /** The old container of a rolling deploy writes a bill without its total. The hourly command fills it. */

@@ -30,16 +30,16 @@ return new class extends Migration
 {
     private const INDEX = 'bills_sales_index';
     private const FOREIGN = 'bills_business_id_foreign';
-    private const COLUMNS = ['total', 'paidAtSale', 'editId'];
 
     public function up(): void
     {
-        if (!Schema::hasColumns('bills', self::COLUMNS))
-            Schema::table('bills', function (Blueprint $table) {
-                $table->decimal('total', 20, 2)->nullable()->after('cashReceived');
-                $table->decimal('paidAtSale', 20, 2)->nullable()->after('total');
-                $table->ulid('editId')->nullable()->after('paidAtSale');
-            });
+        // Each column, key, and index alone: a stop can come between any two statements.
+        if (!Schema::hasColumn('bills', 'total'))
+            Schema::table('bills', fn (Blueprint $table) => $table->decimal('total', 20, 2)->nullable()->after('cashReceived'));
+        if (!Schema::hasColumn('bills', 'paidAtSale'))
+            Schema::table('bills', fn (Blueprint $table) => $table->decimal('paidAtSale', 20, 2)->nullable()->after('total'));
+        if (!Schema::hasColumn('bills', 'editId'))
+            Schema::table('bills', fn (Blueprint $table) => $table->ulid('editId')->nullable()->after('paidAtSale'));
 
         if (!Schema::hasTable('bill_payments'))
             Schema::create('bill_payments', function (Blueprint $table) {
@@ -49,7 +49,6 @@ return new class extends Migration
                 $table->string('method', 10); // cash, digital
                 $table->timestamps();
             });
-        // Each one alone: a stop can come between any two statements.
         if (Schema::getForeignKeys('bill_payments') === [])
             Schema::table('bill_payments', fn (Blueprint $table) => $table->foreign('bill_id')->references('id')->on('bills')->restrictOnDelete());
         if (!Schema::hasIndex('bill_payments', ['bill_id']))
@@ -73,7 +72,8 @@ return new class extends Migration
             Schema::table('bills', fn (Blueprint $table) => $table->index('business_id', self::FOREIGN));
         if (Schema::hasIndex('bills', self::INDEX))
             Schema::table('bills', fn (Blueprint $table) => $table->dropIndex(self::INDEX));
-        if (Schema::hasColumns('bills', self::COLUMNS))
-            Schema::table('bills', fn (Blueprint $table) => $table->dropColumn(self::COLUMNS));
+        foreach (['total', 'paidAtSale', 'editId'] as $column)
+            if (Schema::hasColumn('bills', $column))
+                Schema::table('bills', fn (Blueprint $table) => $table->dropColumn($column));
     }
 };
