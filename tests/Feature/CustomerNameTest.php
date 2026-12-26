@@ -528,6 +528,30 @@ class CustomerNameTest extends TestCase
         $this->assertSame(['Omar', 'Omar', 'Omar', 'Omr Ali'], $names());
     }
 
+    /** A search for the old name does not find the bill any more, and it does not have the debt of the other customer. */
+    public function test_after_a_search_a_new_name_opens_the_list_of_this_customer(): void
+    {
+        $bill = $this->sell(0, 'Omr');
+        $this->sell(100, 'Omar');
+        $rename = fn (?string $name, ?string $shown, array $more) => $this->from(route('bill.index', ['q' => 'x']))
+            ->patch(route('bill.update', $bill), ['customerName' => $name, 'shownName' => $shown] + $more);
+
+        foreach ([[true, '1'], [false, null]] as [$unpaid, $filter]) {
+            $response = $rename('Omar', 'Omr', ['showCustomer' => true, 'unpaid' => $unpaid])->assertSessionHas('success', 'The name is saved.');
+            $address = $response->headers->get('Location');
+            $this->assertStringNotContainsStringIgnoringCase('omar', $address . base64_decode(urldecode(Str::after($address, 'q='))));
+            $list = $this->props($this->get($address));
+            $this->assertEquals(['search' => 'Omar', 'exact' => true, 'unpaid' => $filter], $list['filter']);
+            $this->assertEquals([2, 540], [$list['bills']['total'], $list['customers'][0]['amounts'][0]['amount']]);
+            $this->rename($bill, 'Omr', 'Omar');
+        }
+
+        // Without a search, after a message, and when the name goes away: the same list.
+        $rename('Omar', 'Omr', [])->assertRedirect(route('bill.index', ['q' => 'x']));
+        $rename('Omer', 'Omr', ['showCustomer' => true])->assertRedirect(route('bill.index', ['q' => 'x']))->assertSessionHasErrors('customerName');
+        $rename(null, 'Omar', ['showCustomer' => true])->assertRedirect(route('bill.index', ['q' => 'x']))->assertSessionHas('success', 'The name is removed.');
+    }
+
     public function test_the_same_name_in_another_shop_does_not_change(): void
     {
         $mine = $this->sell(0, 'Omr');

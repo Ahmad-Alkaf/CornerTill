@@ -75,9 +75,14 @@ class BillController extends Controller
     public function search(Request $request): RedirectResponse
     {
         $search = $request->validate(['search' => 'nullable|string'])['search'] ?? null;
+        return $this->toList($request, $search, $request->boolean('exact'));
+    }
+
+    private function toList(Request $request, ?string $search, bool $exact): RedirectResponse
+    {
         return to_route('bill.index', array_filter([
             'unpaid' => $request->boolean('unpaid') ? 1 : null,
-            'q' => $search === null ? null : self::encrypted($search, $request->boolean('exact'), $request->user()->business_id),
+            'q' => $search === null ? null : self::encrypted($search, $exact, $request->user()->business_id),
         ]));
     }
 
@@ -587,7 +592,8 @@ class BillController extends Controller
         }, 3);
         if ($count === 0)
             return BillPaymentController::billIsGone();
-        return redirect()->back()->with('success', match (true) {
+        $list = $name !== null && $request->boolean('showCustomer') ? $this->toList($request, $name, true) : redirect()->back();
+        return $list->with('success', match (true) {
             $name === null => __('The name is removed.'),
             $count > 1 => __('The name is saved on :count bills.', ['count' => $count]),
             default => __('The name is saved.'),

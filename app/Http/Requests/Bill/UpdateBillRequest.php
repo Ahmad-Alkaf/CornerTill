@@ -23,6 +23,8 @@ class UpdateBillRequest extends FormRequest
             'customerName' => 'present|nullable|string|max:' . CustomerName::MAX, // null: remove it
             'shownName' => 'present|nullable|string', // what the page showed: another person can have changed it
             'allBills' => 'boolean', // also on the other bills of this customer
+            'showCustomer' => 'boolean', // the answer is the list of the customer with the new name
+            'unpaid' => 'boolean', // the filter of this list
         ];
     }
 }

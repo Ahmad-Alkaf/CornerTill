@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
-import { IBill } from "@/types";
+import { IBill, IDebtor, IFilterBill } from "@/types";
 import onNoAnswer from "@/Utilities/onNoAnswer";
 import PrimaryMaterialBtn from "../Buttons/Material/PrimaryMaterialBtn";
 import SecondaryMaterialBtn from "../Buttons/Material/SecondaryMaterialBtn";
@@ -20,6 +20,10 @@ export default function CustomerNameForm({
   onCancel: () => void;
 }) {
   const { t } = useTranslation();
+  const { customers, filter } = usePage<{
+    customers: IDebtor[] | null;
+    filter: IFilterBill;
+  }>().props;
   const shown = bill.customerName ?? "";
   const [name, setName] = useState(shown);
   const [message, setMessage] = useState<string>();
@@ -57,12 +61,22 @@ export default function CustomerNameForm({
         setMessage(t("The server did not answer. Select “Save name” again.")),
       notSignedIn,
     );
+    //A search for the old name does not find the bill with the new name, and the list does not
+    //have what this customer owes. So the window closes, and the list of this customer opens.
+    const showCustomer = customers !== null && newName !== null;
     setMessage(undefined);
     router.patch(
       route("bill.update", bill.id),
-      { customerName: newName, shownName: bill.customerName ?? null, allBills },
+      {
+        customerName: newName,
+        shownName: bill.customerName ?? null,
+        allBills,
+        showCustomer,
+        unpaid: !!filter.unpaid,
+      },
       {
         preserveScroll: true,
+        preserveState: showCustomer ? "errors" : true,
         onStart: () => setProcessing(true),
         onSuccess: (page) => {
           //The answer is another page (the sign-in), and not the list.
