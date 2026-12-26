@@ -76,7 +76,7 @@ export default function PrivacyPolicy({ auth }: PageProps) {
           </LI>
           <LI>
             <Trans
-              i18nKey="<b>Your records:</b> products (name, price, stock, barcode, description, and image) and bills (the products with their names and prices, the quantities, the tax rate, the currency, the cash received, the payments after the sale (date, amount, and method), the time of each sale, and, if your business writes it, a name of the customer on a bill that is not paid yet). CornerTill also records which account created each product and bill."
+              i18nKey="<b>Your records:</b> products (name, price, stock, barcode, description, and image) and bills (the products with their names and prices, the quantities, the tax rate, the currency, the cash received, the payments after the sale (date, amount, and method), the time of each sale, and, if your business writes it, a name of the customer on a bill that the customer pays later). CornerTill also records which account created each product and bill."
               components={{ b }}
             />
           </LI>
@@ -95,7 +95,7 @@ export default function PrivacyPolicy({ auth }: PageProps) {
         </UL>
         <P>
           {t(
-            "CornerTill does not ask for the contact details of the customers of your business. A business can write a name on a bill that is not paid yet. Only the accounts of the business see it: it is not on the receipt or on the page of the receipt link.",
+            "CornerTill does not ask for the contact details of the customers of your business. A business can write a name on a bill that the customer pays later. Only the accounts of the business see it: it is not on the receipt or on the page of the receipt link.",
           )}
         </P>
       </LegalSection>
