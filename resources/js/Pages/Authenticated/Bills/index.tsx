@@ -6,6 +6,7 @@ import {
   IDebtor,
   IFilterBill,
   ILaravelPaginate,
+  IPaymentMethod,
   IUnpaidBills,
 } from "@/types";
 import { Head } from "@inertiajs/react";
@@ -43,7 +44,7 @@ export default function Bills({
   const [payment, setPayment] = useState<
     { open: boolean } & (
       | { bill: IBill }
-      | { customer: IDebtor; amount?: number }
+      | { customer: IDebtor; amount?: number; method?: IPaymentMethod }
     )
   >();
   const close = () => setPayment((p) => p && { ...p, open: false });
@@ -75,6 +76,7 @@ export default function Bills({
           key={customerKey}
           customer={customer}
           startAmount={payment.amount}
+          startMethod={payment.method}
           isOpen={payment.open}
           requestClose={close}
         />
@@ -84,15 +86,14 @@ export default function Bills({
           key={paidBill.id}
           bill={paidBill}
           totals={billTotals(paidBill, auth.business.taxPercent)}
-          //With another name, the bill can leave the list of this search.
           onNamed={(customerName) =>
             setPayment({
               ...payment,
               bill: { ...paidBill, customerName, customer: null },
             })
           }
-          onPayAll={(customer, amount) =>
-            setPayment({ customer, amount, open: true })
+          onPayAll={(customer, amount, method) =>
+            setPayment({ customer, amount, method, open: true })
           }
           isOpen={payment.open}
           requestClose={close}

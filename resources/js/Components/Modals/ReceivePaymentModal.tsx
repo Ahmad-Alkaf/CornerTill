@@ -35,6 +35,7 @@ export default function ReceivePaymentModal({
   nameForm,
   payAll,
   startAmount,
+  startMethod = "cash",
   isOpen,
   requestClose,
 }: {
@@ -45,10 +46,12 @@ export default function ReceivePaymentModal({
   billsText?: ReactNode;
   /** The person changes the name of the customer: no payment is visible then. */
   nameForm?: ReactNode;
-  /** Below the total of the customer: a way to pay all bills. It gets the amount that the person typed. */
-  payAll?: (amount: number | undefined) => ReactNode;
+  /** Below the total of the customer: a way to pay all bills. It gets the amount that the person
+   * typed (undefined: none), and the method. */
+  payAll?: (amount: number | undefined, method: IPaymentMethod) => ReactNode;
   /** The amount when the window opens. Undefined: all that is owed. */
   startAmount?: number;
+  startMethod?: IPaymentMethod;
   isOpen: boolean;
   requestClose: () => void;
 }) {
@@ -59,7 +62,7 @@ export default function ReceivePaymentModal({
   /** The amount that the person typed. It never changes by itself. Undefined: all that is owed,
    * also when another person receives money meanwhile. */
   const [typed, setTyped] = useState(startAmount);
-  const [method, setMethod] = useState<IPaymentMethod>("cash");
+  const [method, setMethod] = useState(startMethod);
   const [message, setMessage] = useState<string>();
   const [processing, setProcessing] = useState(false);
   /** What is owed now, from the message of the server. The list does not always have it: a
@@ -75,7 +78,7 @@ export default function ReceivePaymentModal({
     if (!isOpen || isUnconfirmed) return;
     id.current = ulid();
     setTyped(startAmount);
-    setMethod("cash");
+    setMethod(startMethod);
     setMessage(undefined);
     setOwedNow(undefined);
   }, [isOpen]);
@@ -272,7 +275,7 @@ export default function ReceivePaymentModal({
                   {t("In total")}:{" "}
                   <CurrencyAmounts className="font-semibold" amounts={total!} />
                 </p>
-                {!isUnconfirmed && !processing && payAll?.(typed)}
+                {!isUnconfirmed && !processing && payAll?.(typed || undefined, method)}
               </div>
             )}
 

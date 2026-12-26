@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IBill, IDebtor } from "@/types";
+import { IBill, IDebtor, IPaymentMethod } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
 import CustomerNameForm from "@/Components/Modals/CustomerNameForm";
 import ReceiveBillPaymentModal from "@/Components/Modals/ReceiveBillPaymentModal";
@@ -18,8 +18,12 @@ export default function ReceivePayment({
   bill: IBill;
   totals: IBillTotals;
   onNamed: (name: string | null) => void;
-  /** One payment for all bills of the customer, with the amount that the person typed here. */
-  onPayAll: (customer: IDebtor, amount: number | undefined) => void;
+  /** One payment for all bills of the customer, with the amount and the method that the person entered here. */
+  onPayAll: (
+    customer: IDebtor,
+    amount: number | undefined,
+    method: IPaymentMethod,
+  ) => void;
   isOpen: boolean;
   requestClose: () => void;
 }) {
@@ -42,10 +46,10 @@ export default function ReceivePayment({
       payAll={
         //One amount cannot pay bills in two currencies.
         customer?.amounts.length === 1
-          ? (amount) => (
+          ? (amount, method) => (
               <SecondaryMaterialBtn
                 className="my-1 min-h-[44px]"
-                onClick={() => onPayAll(customer, amount)}
+                onClick={() => onPayAll(customer, amount, method)}
               >
                 Receive payment for all bills
               </SecondaryMaterialBtn>

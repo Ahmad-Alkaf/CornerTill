@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { IDebtor } from "@/types";
+import { IDebtor, IPaymentMethod } from "@/types";
 import useUnpaidBillsText from "@/Utilities/useUnpaidBillsText";
 import ReceivePaymentModal from "./ReceivePaymentModal";
 
@@ -7,12 +7,14 @@ import ReceivePaymentModal from "./ReceivePaymentModal";
 export default function ReceiveCustomerPaymentModal({
   customer,
   startAmount,
+  startMethod,
   isOpen,
   requestClose,
 }: {
   customer: IDebtor;
-  /** The amount that the person typed already in the window of one bill. */
+  /** The amount and the method that the person entered already in the window of one bill. */
   startAmount?: number;
+  startMethod?: IPaymentMethod;
   isOpen: boolean;
   requestClose: () => void;
 }) {
@@ -39,6 +41,7 @@ export default function ReceiveCustomerPaymentModal({
         </>
       }
       startAmount={startAmount}
+      startMethod={startMethod}
       isOpen={isOpen}
       requestClose={requestClose}
     >

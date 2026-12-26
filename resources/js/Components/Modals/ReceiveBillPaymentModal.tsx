@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { IBill, ICurrencyAmount, IReceipt } from "@/types";
+import { IBill, ICurrencyAmount, IPaymentMethod, IReceipt } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
 import ID from "@/Utilities/ID";
 import BillHint from "../BillHint";
@@ -23,7 +23,7 @@ export default function ReceiveBillPaymentModal({
   totals: IBillTotals;
   /** What the customer owes for all bills, when the bill has a name. */
   totalOfCustomer?: ICurrencyAmount[];
-  payAll?: (amount: number | undefined) => ReactNode;
+  payAll?: (amount: number | undefined, method: IPaymentMethod) => ReactNode;
   /** Above the bill: the name of the customer. The page of the receipt does not have it. */
   children?: ReactNode;
   nameForm?: ReactNode;
