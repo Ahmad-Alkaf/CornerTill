@@ -12,7 +12,8 @@ export default function Flash({ flash }: { flash: PageProps["flash"] }) {
     setShow(true);
     const length = flash.message?.length||flash.error?.length||flash.success?.length||flash.warning?.length||1;
     const timeout = setTimeout(() => setShow(false), 1000 + (length*100));
-    // return () => clearTimeout(timeout);
+    //The time of an earlier message must not hide this one.
+    return () => clearTimeout(timeout);
   }, [flash]);
 
   return (
