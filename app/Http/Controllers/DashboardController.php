@@ -141,18 +141,19 @@ class DashboardController extends Controller
     }
 
     /**
-     * The money received today and what the customers still owe. Null for a shop that never
-     * sold on credit: there, the money received is the same as the sales.
+     * The money received today and what the customers still owe. Null for a shop without a
+     * debt and without a payment after a sale: there, the money received is the same as the sales.
      */
     private function credit(): ?array
     {
         $business = request()->user()->business;
-        if (!$business->bills()->whereColumn('cashReceived', '<', 'total')->exists())
+        $unpaid = $business->unpaidBills();
+        if ($unpaid['count'] === 0 && !BillPayment::whereRelation('bill', 'business_id', $business->id)->exists())
             return null;
 
         return [
-            'receivedToday' => array_sum($this->receivedAmounts(Carbon::today())),
-            'unpaid' => $business->unpaidBills(),
+            'receivedToday' => $this->receivedAmounts(Carbon::today()),
+            'unpaid' => $unpaid,
         ];
     }
 

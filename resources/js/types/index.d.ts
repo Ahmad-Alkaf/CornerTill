@@ -252,7 +252,7 @@ export interface IDashboard {
     bills: { value: number; increase: number }; //number of bills (last 7 days)
     productsCount: number; //number of products (all time).
     cashPaymentPercentage: number; //percentage of the received money that was cash (last 7 days)
-    credit: { receivedToday: number; unpaid: IUnpaidBills } | null; //null: the shop never sold on credit
+    credit: { receivedToday: Record<IPaymentMethod, number>; unpaid: IUnpaidBills } | null; //null: no debt, and no payment after a sale
   };
   charts: {
     billsDailyCount: [number, number, number, number, number, number, number];

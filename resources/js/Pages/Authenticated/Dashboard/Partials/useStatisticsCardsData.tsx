@@ -10,6 +10,8 @@ import {
 import { StatisticsCardProps } from "./StatisticsCard";
 import { IDashboard } from "@/types";
 import OwedAmounts from "@/Components/OwedAmounts";
+import A from "@/Components/Typography/A";
+import Num from "@/Utilities/Num";
 import useUnpaidBillsText from "@/Utilities/useUnpaidBillsText";
 import { useTranslation } from "react-i18next";
 
@@ -20,7 +22,7 @@ export function useStatisticsCardsData({
   productsCount,
   credit,
 }: IDashboard["cards"]): StatisticsCardProps[] {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const countText = useUnpaidBillsText();
   return useMemo(
     () => [
@@ -45,8 +47,23 @@ export function useStatisticsCardsData({
               title: "Received today",
               tooltip:
                 "The money that came in today: the payments of today's sales, and later payments for older bills",
-              value: credit.receivedToday,
+              value: credit.receivedToday.cash + credit.receivedToday.digital,
               showCurrency: true,
+              //To compare the cash with the drawer.
+              note: (
+                <span className="flex flex-wrap justify-between gap-x-4">
+                  {(["cash", "digital"] as const).map((method) => (
+                    <span key={method} className="whitespace-nowrap">
+                      {t(method === "cash" ? "Cash" : "Digital payment")}:{" "}
+                      <Num
+                        className="font-semibold text-gray-900"
+                        amount={credit.receivedToday[method]}
+                        showCurrency
+                      />
+                    </span>
+                  ))}
+                </span>
+              ),
             },
             {
               icon: <FaHourglassHalf className="h-6 w-6 text-white" />,
@@ -59,13 +76,11 @@ export function useStatisticsCardsData({
                   <OwedAmounts amounts={credit.unpaid.amounts} />
                 ),
               showCurrency: true,
-              link:
-                credit.unpaid.count === 0
-                  ? undefined
-                  : {
-                      href: route("bill.index", { unpaid: 1 }),
-                      text: countText(credit.unpaid.count),
-                    },
+              note: credit.unpaid.count > 0 && (
+                <A href={route("bill.index", { unpaid: 1 })}>
+                  {countText(credit.unpaid.count)}
+                </A>
+              ),
             },
           ]
         : []),
@@ -88,6 +103,7 @@ export function useStatisticsCardsData({
         value: cashPaymentPercentage,
         showCurrency: false,
         suffix: "%",
+        note: t("In the past 7 days"),
       },
       {
         icon: <FaWarehouse className="h-6 w-6 text-white" />,

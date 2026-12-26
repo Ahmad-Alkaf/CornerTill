@@ -348,7 +348,7 @@ class UnpaidBillsTest extends TestCase
         $this->assertSame($payments, $new->payments->map(fn (BillPayment $p) => [$p->created_at->toDateString(), $p->amount, $p->method])->all());
         $this->assertSame($owed, $this->owed($new));
         $cards = $this->dashboardCards();
-        $this->assertEquals($rest === 'later' ? 0 : $owed + 352 - 320 + (320 - $cash - $paidLater) * ($cash !== null), $cards['credit']['receivedToday']);
+        $this->assertEquals($rest === 'later' ? 0 : $owed + 352 - 320 + (320 - $cash - $paidLater) * ($cash !== null), array_sum($cards['credit']['receivedToday']));
 
         // The cashier changed the answer before the second try: not a silent success.
         $this->submit($cash, 11, ['rest' => $rest === 'later' ? 'cash' : 'later'] + $edit)->assertSessionHasErrors('serverError');
@@ -481,7 +481,7 @@ class UnpaidBillsTest extends TestCase
         $this->sell(null, 5); // 160 digital
         $cards = $this->dashboardCards();
         $this->assertEquals(800, $cards['sales']['value']);
-        $this->assertEquals(580, $cards['credit']['receivedToday']);
+        $this->assertEquals(['cash' => 420, 'digital' => 160], $cards['credit']['receivedToday']);
         $this->assertEquals(220, $cards['credit']['unpaid']['amounts'][0]['amount']);
         $this->assertSame(1, $cards['credit']['unpaid']['count']);
         // 740 cash of 900 in 7 days. The debt of 220 is not in it.
@@ -492,19 +492,19 @@ class UnpaidBillsTest extends TestCase
         $this->pay($credit, 200, 220, ['method' => 'digital']);
         $cards = $this->dashboardCards();
         $this->assertEquals(0, $cards['sales']['value']);
-        $this->assertEquals(200, $cards['credit']['receivedToday']);
+        $this->assertEquals(['cash' => 0, 'digital' => 200], $cards['credit']['receivedToday']);
         $this->assertEquals(20, $cards['credit']['unpaid']['amounts'][0]['amount']);
         $this->assertEqualsWithDelta(740 / 1100 * 100, $cards['cashPaymentPercentage'], 0.0001);
 
         // Two items come back: the bill is 256, the customer paid 300, the shop gives 44 back.
         $this->submit(100, 8, ['id' => $credit->id, 'payments' => $credit->payments()->get(['id'])->toArray()])->assertSessionHasNoErrors();
         $cards = $this->dashboardCards();
-        $this->assertEquals(156, $cards['credit']['receivedToday']);
+        $this->assertEquals(['cash' => 0, 'digital' => 156], $cards['credit']['receivedToday']);
         $this->assertSame(0, $cards['credit']['unpaid']['count']);
 
         // The payments of an earlier day are not in "Received today", and after 7 days not in the cash share.
         $this->travelTo('2026-06-22 10:00:00');
-        $this->assertEquals(0, $this->dashboardCards()['credit']['receivedToday']);
+        $this->assertEquals(['cash' => 0, 'digital' => 0], $this->dashboardCards()['credit']['receivedToday']);
         $this->travelTo('2026-06-28 10:00:00');
         $this->pay($this->sell(0), 80, 320)->assertSessionHasNoErrors();
         $this->assertEquals(100, $this->dashboardCards()['cashPaymentPercentage']);

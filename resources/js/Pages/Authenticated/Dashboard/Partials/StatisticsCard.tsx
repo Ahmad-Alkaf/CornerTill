@@ -1,4 +1,3 @@
-import A from "@/Components/Typography/A";
 import Num from "@/Utilities/Num";
 import {
   Card,
@@ -19,7 +18,7 @@ export function StatisticsCard({
   footer,
   tooltip,
   suffix,
-  link,
+  note,
 }: StatisticsCardProps) {
   const { t } = useTranslation();
   return (
@@ -107,14 +106,14 @@ export function StatisticsCard({
           </Typography>
         </CardFooter>
       )}
-      {link && (
+      {note && (
         <CardFooter
-          className="border-t border-blue-gray-50 px-4 py-2"
+          className="border-t border-blue-gray-50 px-4 py-2 font-normal text-blue-gray-600"
           placeholder={undefined}
           onPointerEnterCapture={undefined}
           onPointerLeaveCapture={undefined}
         >
-          <A href={link.href}>{link.text}</A>
+          {note}
         </CardFooter>
       )}
     </Card>
@@ -133,5 +132,5 @@ export interface StatisticsCardProps {
     label: string; //"than last week";
   };
   /** In place of the footer. */
-  link?: { href: string; text: string };
+  note?: ReactNode;
 }
