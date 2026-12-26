@@ -28,6 +28,10 @@ class StoreBillRequest extends FormRequest
             // A page of an older version does not send it.
             'newId' => ['nullable', 'string', 'regex:/\A[0-7][0-9a-hjkmnp-tv-z]{25}\z/'],
             'cashReceived' => 'nullable|decimal:0,8|min:0|max:999999999',
+            // What the page of the cashier showed. A page of an older version does not send them.
+            'total' => 'nullable|numeric',
+            'payments' => 'nullable|array',
+            'payments.*.id' => 'required|string',
             'bill_details' => 'required|array|min:1',
             'bill_details.*.quantity' => 'required|integer|min:0|max:9999',
             // BillController::store finds the products and has a clear message for a missing one.

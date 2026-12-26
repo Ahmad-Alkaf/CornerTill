@@ -79,5 +79,14 @@
     "You are receiving this email because we received a password reset request for your account.": "وصلتك هذه الرسالة لأننا تلقينا طلبًا لإعادة تعيين كلمة المرور لحسابك.",
     "Reset Password": "إعادة تعيين كلمة المرور",
     "This password reset link will expire in :count minutes.": "تنتهي صلاحية رابط إعادة تعيين كلمة المرور هذا بعد :count دقيقة.",
-    "If you did not request a password reset, no further action is required.": "إذا لم تطلب إعادة تعيين كلمة المرور، فلا يلزمك أي إجراء."
+    "If you did not request a password reset, no further action is required.": "إذا لم تطلب إعادة تعيين كلمة المرور، فلا يلزمك أي إجراء.",
+    "Payment saved. The customer still owes :amount.": "تم حفظ الدفعة. المتبقي على العميل :amount.",
+    "Payment saved. The bill is paid.": "تم حفظ الدفعة. الفاتورة مدفوعة بالكامل.",
+    "This bill is paid already. Nothing was saved.": "هذه الفاتورة مدفوعة بالفعل. لم يُحفظ شيء.",
+    "This bill changed in another window. The customer owes :amount now. Save again only if this is new money.": "تغيّرت هذه الفاتورة في نافذة أخرى. المتبقي على العميل الآن :amount. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا.",
+    "The customer owes only :amount.": "المتبقي على العميل :amount فقط.",
+    "A payment of :amount was saved before your last change. Check the payments of this bill. Save again only if this is new money.": "حُفظت دفعة بمبلغ :amount قبل تعديلك الأخير. راجع دفعات هذه الفاتورة. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا.",
+    "This payment cannot be removed, because the shop gave money back after it.": "لا يمكن حذف هذه الدفعة، لأن المتجر رد مبلغًا للعميل بعدها.",
+    "A price changed while this cart was open. The total is :total now. Check it, then submit the cart again.": "تغيّر سعر أثناء فتح هذه السلة. الإجمالي الآن :total. راجعه، ثم أرسل السلة مرة أخرى.",
+    "This bill has later payments. Enter the cash that you received at the sale.": "لهذه الفاتورة دفعات لاحقة. أدخل النقد الذي استلمته عند البيع."
 }

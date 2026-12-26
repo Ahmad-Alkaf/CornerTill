@@ -12,6 +12,7 @@ class BillObserver
      */
     public function deleting(Bill $bill): void
     {
+        $bill->payments()->delete();
         $bill_details = $bill->bill_details()->with('product')->get();
         foreach ($bill_details as $bill_detail) {
             $product = $bill_detail->product;

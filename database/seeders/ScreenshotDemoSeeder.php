@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Support\SaleValues;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -233,8 +234,11 @@ class ScreenshotDemoSeeder extends Seeder
         }
         $real = $amount - $left;
         $billId = (string) Str::ulid();
+        $total = SaleValues::total(collect($lines)->map(fn ($qty, $p) => [
+            'price' => $this->products[$p]['price'], 'quantity' => $qty,
+        ]), self::TAX);
         $this->bills[] = [
-            'id' => $billId, 'cashReceived' => $cash ? ceil($real / 10) * 10 : null,
+            'id' => $billId, 'cashReceived' => $cash ? ceil($total / 10) * 10 : null, 'total' => $total,
             'createdBy_id' => $creator, 'business_id' => $this->businessId, 'created_at' => $at, 'updated_at' => $at,
             'taxPercent' => self::TAX, 'currency' => '$',
         ];
