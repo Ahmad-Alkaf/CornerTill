@@ -8,6 +8,7 @@ return [
         'bill_details.*.quantity' => 'quantity',
         'cashReceived' => 'cash received',
         'countryCallingCode' => 'phone code',
+        'customerName' => 'customer name',
         'imageFile' => 'image',
         'logoFile' => 'logo',
         'method' => 'payment method',

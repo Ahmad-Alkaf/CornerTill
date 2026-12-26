@@ -1,0 +1,104 @@
+import { FormEvent, useEffect, useRef, useState } from "react";
+import { router } from "@inertiajs/react";
+import { useTranslation } from "react-i18next";
+import { IBill } from "@/types";
+import onNoAnswer from "@/Utilities/onNoAnswer";
+import PrimaryMaterialBtn from "../Buttons/Material/PrimaryMaterialBtn";
+import SecondaryMaterialBtn from "../Buttons/Material/SecondaryMaterialBtn";
+import CustomerNameInput from "../Inputs/CustomerNameInput";
+
+/** Adds, changes, or removes the name of the customer on a bill, and nothing else. */
+export default function CustomerNameForm({
+  bill,
+  onSaved,
+  onCancel,
+}: {
+  bill: IBill;
+  onSaved: (name: string | null) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const shown = bill.customerName ?? "";
+  const [name, setName] = useState(shown);
+  const [message, setMessage] = useState<string>();
+  const [processing, setProcessing] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+
+  //Another person changed the name: the field shows the new one.
+  useEffect(() => setName(shown), [shown]);
+  //After the request, because a disabled field takes no focus.
+  useEffect(() => {
+    if (message && !processing) input.current?.focus();
+  }, [message, processing]);
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (processing) return;
+    const newName = name.trim() || null;
+    if (newName === (bill.customerName ?? null)) return onCancel();
+
+    const notSignedIn = () =>
+      alert(
+        t(
+          "Your sign-in ended, so the name was not saved. Sign in, then enter it again.",
+        ),
+      );
+    const stopListening = onNoAnswer(
+      () =>
+        setMessage(t("The server did not answer. Select “Save name” again.")),
+      notSignedIn,
+    );
+    setMessage(undefined);
+    router.patch(
+      route("bill.update", bill.id),
+      { customerName: newName, shownName: bill.customerName ?? null },
+      {
+        preserveScroll: true,
+        onStart: () => setProcessing(true),
+        onSuccess: (page) => {
+          //The answer is another page (the sign-in), and not the list.
+          if (!page.component.startsWith("Authenticated/Bill")) notSignedIn();
+          onSaved(newName);
+        },
+        onError: (errors) =>
+          setMessage(errors.customerName ?? Object.values(errors)[0]),
+        onFinish: () => {
+          setProcessing(false);
+          stopListening();
+        },
+      },
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit}>
+      <CustomerNameInput
+        inputRef={input}
+        autoFocus
+        value={name}
+        onChange={(typed) => {
+          setName(typed);
+          setMessage(undefined);
+        }}
+        withoutBill={bill.id}
+        disabled={processing}
+      />
+      {shown !== "" && (
+        <p className="ms-1 mt-1 text-sm text-gray-600">
+          {t("To remove the name, empty the field.")}
+        </p>
+      )}
+      <p role="alert" className={message ? "mt-2 text-danger-700" : ""}>
+        {message}
+      </p>
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row-reverse">
+        <PrimaryMaterialBtn type="submit" disabled={processing}>
+          Save name
+        </PrimaryMaterialBtn>
+        <SecondaryMaterialBtn onClick={onCancel} disabled={processing}>
+          Cancel
+        </SecondaryMaterialBtn>
+      </div>
+    </form>
+  );
+}

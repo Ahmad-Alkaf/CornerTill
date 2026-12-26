@@ -1,38 +1,44 @@
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { router } from "@inertiajs/react";
-import axios from "axios";
 import { useTranslation } from "react-i18next";
-import { IBill, IPaymentMethod, IReceipt } from "@/types";
-import { IBillTotals } from "@/Utilities/billTotals";
-import ID from "@/Utilities/ID";
+import { IPaymentMethod } from "@/types";
 import Num from "@/Utilities/Num";
-import onLoginReload from "@/Utilities/onLoginReload";
+import onNoAnswer from "@/Utilities/onNoAnswer";
 import ulid from "@/Utilities/ulid";
 import PrimaryMaterialBtn from "../Buttons/Material/PrimaryMaterialBtn";
 import SecondaryMaterialBtn from "../Buttons/Material/SecondaryMaterialBtn";
 import AmountInput from "../Inputs/AmountInput";
 import RadioOptions from "../Inputs/RadioOptions";
-import BillHint from "../BillHint";
 import TemplateModal from "./TemplateModal";
 
-/**
- * The customer pays all or a part of what is still open on a bill. The bill keeps
- * its ID and its link; the server adds the payment to it.
- */
+/** What a customer owes: one bill, or all bills of the customer. */
+export interface IDebt {
+  owed: number;
+  currency: string | undefined;
+  /** The address that saves the payment, and what it needs with the payment. */
+  url: string;
+  data?: Record<string, string>;
+  /** When the payment is all that is owed. */
+  paidText: string;
+}
+
+/** The customer pays all or a part of a debt. */
 export default function ReceivePaymentModal({
-  bill,
-  totals,
+  debt: { owed, currency, url, data, paidText },
+  children,
+  nameForm,
   isOpen,
   requestClose,
 }: {
-  bill: IBill | IReceipt;
-  totals: IBillTotals;
+  debt: IDebt;
+  /** What the customer pays. */
+  children: ReactNode;
+  /** The person changes the name of the customer: no payment is visible then. */
+  nameForm?: ReactNode;
   isOpen: boolean;
   requestClose: () => void;
 }) {
   const { t } = useTranslation();
-  const { owed } = totals;
-  const currency = bill.currency ?? undefined;
   const amountRef = useRef<HTMLInputElement>(null);
   const [amount, setAmount] = useState(owed);
   const [method, setMethod] = useState<IPaymentMethod>("cash");
@@ -95,23 +101,17 @@ export default function ReceivePaymentModal({
           "Your sign-in ended, so the payment was not saved. Sign in, then enter the payment again.",
         ),
       );
-    //No answer (for example the connection was lost), or an error page of a proxy.
-    const stopListening = [
-      onLoginReload(notSignedIn),
-      router.on("exception", ({ detail: { exception } }) => {
-        if (axios.isAxiosError(exception) && !exception.response)
-          notConfirmed();
-      }),
-      router.on("invalid", (event) => {
-        if (event.detail.response.status < 500) return;
-        event.preventDefault();
-        notConfirmed();
-      }),
-    ];
+    const stopListening = onNoAnswer(notConfirmed, notSignedIn);
     setMessage(undefined);
     router.post(
-      route("bill.payment.store", bill.id),
-      { id: id.current, amount: change > 0 ? owed : amount, method, owed },
+      url,
+      {
+        ...data,
+        id: id.current,
+        amount: change > 0 ? owed : amount,
+        method,
+        owed,
+      },
       {
         preserveScroll: true,
         onStart: () => setProcessing(true),
@@ -130,7 +130,7 @@ export default function ReceivePaymentModal({
         },
         onFinish: () => {
           setProcessing(false);
-          stopListening.forEach((stop) => stop());
+          stopListening();
         },
       },
     );
@@ -138,24 +138,23 @@ export default function ReceivePaymentModal({
 
   return (
     <TemplateModal
-      title="Receive payment"
+      title={nameForm ? "Customer name" : "Receive payment"}
       open={isOpen}
       closeModal={() => !processing && requestClose()}
     >
-      <form className="mt-1" onSubmit={handleSubmit} noValidate>
-        <p className="text-gray-700">
-          <ID id={bill.id} />
-          <BillHint bill={bill} className="block" />
-          <span className="mt-1 block text-lg">
-            {t("Customer owes")}:{" "}
-            <Num
-              className="font-semibold text-gray-900"
-              showCurrency
-              currency={currency}
-              amount={owed}
-            />
-          </span>
-        </p>
+      {nameForm}
+      <form
+        className="mt-1"
+        hidden={!!nameForm}
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        <div className="text-gray-700">
+          {children}
+          <p className="mt-1 text-lg">
+            {t("Customer owes")}: <Amount currency={currency} amount={owed} />
+          </p>
+        </div>
 
         {owed > 0 && (
           <>
@@ -197,7 +196,7 @@ export default function ReceivePaymentModal({
               ) : (
                 amount > 0 &&
                 !isTooMuch &&
-                t("The bill is paid after this payment.")
+                t(paidText)
               )}
             </p>
 

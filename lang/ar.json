@@ -89,5 +89,8 @@
     "This payment cannot be removed, because the shop gave money back after it.": "لا يمكن حذف هذه الدفعة، لأن المتجر رد مبلغًا للعميل بعدها.",
     "A price changed while this cart was open. The total is :total now. Check it, then submit the cart again.": "تغيّر سعر أثناء فتح هذه السلة. الإجمالي الآن :total. راجعه، ثم أرسل السلة مرة أخرى.",
     "The total changed. Select how the difference is paid.": "تغيّر الإجمالي. اختر طريقة دفع الفرق.",
-    "Enter an amount up to 999,999,999 with at most 2 decimals, for example 12.50.": "أدخل مبلغًا لا يتجاوز 999,999,999 وبخانتين عشريتين على الأكثر، مثل 12.50."
+    "Enter an amount up to 999,999,999 with at most 2 decimals, for example 12.50.": "أدخل مبلغًا لا يتجاوز 999,999,999 وبخانتين عشريتين على الأكثر، مثل 12.50.",
+    "The name is saved.": "تم حفظ الاسم.",
+    "The name is removed.": "تم حذف الاسم.",
+    "This name was changed in another window. Check it, then save again.": "تغيّر هذا الاسم في نافذة أخرى. راجعه، ثم احفظ مرة أخرى."
 }

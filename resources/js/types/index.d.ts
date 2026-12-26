@@ -83,6 +83,8 @@ export interface ICreateBill {
   giveBack?: IPaymentMethod;
   /** An edited bill: the correction of a payment at the sale that was entered wrong. */
   salePayment?: ISalePayment;
+  /** The name of the customer that the cashier typed in this window. Undefined: not changed here. */
+  newName?: string;
   bill_details: ICreateBillDetail[];
 }
 
@@ -106,6 +108,8 @@ export interface IBill extends ICreateBill, BasicModel {
   editId: string | null;
   /** The payments after the sale, the oldest first. */
   payments?: IBillPayment[];
+  /** The name that the shop wrote when the customer did not pay all of the bill. */
+  customerName: string | null;
 }
 
 export type IPaymentMethod = "cash" | "digital";
@@ -160,6 +164,11 @@ export interface IUnpaidBills {
   /** Date of the oldest bill that is not paid. */
   oldest: string | null;
   amounts: ICurrencyAmount[];
+}
+
+/** What one customer with a name still owes. */
+export interface IDebtor extends IUnpaidBills {
+  name: string;
 }
 
 export interface ICurrencyAmount {
@@ -261,6 +270,8 @@ export interface IFilterProduct extends IFilter {
 }
 
 export interface IFilterBill extends IFilter {
+  /** The search is the name of one customer, and not a part of it. */
+  exact: boolean;
   /** "1": only the bills that are not paid. */
   unpaid?: string;
 }

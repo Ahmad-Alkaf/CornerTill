@@ -5,7 +5,9 @@ namespace App\Models;
 use App\Models\User;
 use App\Support\Currency;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Laravel\Paddle\Billable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -205,6 +207,9 @@ class Business extends Model
         return $this->hasMany(Bill::class);
     }
 
+    /** The largest number of customers in debtors(): those with the newest bills. */
+    private const MAX_DEBTORS = 1000;
+
     /**
      * What all customers still owe. One amount for each currency: a bill keeps the
      * currency of its sale when the business changes its currency.
@@ -213,14 +218,44 @@ class Business extends Model
      */
     public function unpaidBills(): array
     {
-        $rows = $this->bills()->unpaid()->toBase()->groupBy('currency')->orderBy('currency')
+        return self::debt(self::debtRows($this->bills()->unpaid()));
+    }
+
+    /**
+     * What each customer with a name still owes, the customer with the newest bill first.
+     *
+     * @param ?string $name only the customers with this text in the name
+     * @param bool $exact only the customer with this name
+     * @param ?string $without the ID of a bill that does not count
+     * @return array<int, array{name: string, count: int, oldest: ?string, amounts: array<int, array{currency: ?string, amount: float}>}>
+     */
+    public function debtors(?string $name = null, bool $exact = false, ?string $without = null): array
+    {
+        $bills = $this->bills()->unpaid()->whereNotNull('customerKey')
+            ->when($name !== null, fn ($query) => $query->ofCustomer($name, $exact))
+            ->when($without !== null, fn ($query) => $query->where('bills.id', '!=', $without))
+            ->groupBy('customerKey')->selectRaw('customerKey, MAX(customerName) AS name, MAX(bills.created_at) AS newest');
+
+        return self::debtRows($bills)->groupBy('customerKey')
+            ->sortByDesc(fn (Collection $rows) => $rows->max('newest'))->take(self::MAX_DEBTORS)
+            ->map(fn (Collection $rows) => ['name' => $rows->first()->name, ...self::debt($rows)])
+            ->values()->all();
+    }
+
+    /** The debt of the bills, with one row for each currency (and for each group of the query). */
+    private static function debtRows(HasMany|Builder $bills): Collection
+    {
+        return $bills->toBase()->groupBy('currency')->orderBy('currency')
             ->selectRaw('currency, COUNT(*) AS bills, SUM(' . Bill::owedSql() . ') AS owed, MIN(bills.created_at) AS oldest')
             ->get();
+    }
 
+    private static function debt(Collection $rows): array
+    {
         return [
             'count' => (int) $rows->sum('bills'),
             'oldest' => $rows->isEmpty() ? null : Carbon::parse($rows->min('oldest'))->toJSON(),
-            'amounts' => $rows->map(fn ($row) => ['currency' => $row->currency, 'amount' => round((float) $row->owed, 2)])->all(),
+            'amounts' => $rows->map(fn ($row) => ['currency' => $row->currency, 'amount' => round((float) $row->owed, 2)])->values()->all(),
         ];
     }
 }

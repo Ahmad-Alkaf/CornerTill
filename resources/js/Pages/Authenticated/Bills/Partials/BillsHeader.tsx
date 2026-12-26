@@ -14,22 +14,28 @@ export default function BillsHeader({ totalResult }: { totalResult: number }) {
   const [filter, setFilter] = useState<IFilterBill>({
     search: filterProps.search ?? "",
     unpaid: filterProps.unpaid ? "1" : "",
+    exact: filterProps.exact,
   });
 
   const prevFilter = usePrevious(filter);
 
   useEffect(() => {
     if (prevFilter) {
-      //prevent empty query such as `/url?search=` so it will be `/url`
-      const truthyKeys = Object.keys(filter).filter((k) => filter[k]);
-      let query = {};
-      for (const k of truthyKeys) query[k] = filter[k];
-
-      router.get(route(route().current() ?? ""), query as any, {
+      const { search, unpaid, exact } = filter;
+      const options = {
         replace: true,
         preserveState: true,
         preserveScroll: true,
-      });
+      };
+      //The text can be the name of a customer. An address goes to logs and to the
+      //browser history, so the server makes an address that does not show the text.
+      if (search.trim())
+        router.post(
+          route("bill.search"),
+          { search, exact, ...(unpaid && { unpaid }) },
+          options,
+        );
+      else router.get(route("bill.index"), unpaid ? { unpaid } : {}, options);
       return () => router.cancel();
     }
   }, [filter]);
@@ -44,17 +50,19 @@ export default function BillsHeader({ totalResult }: { totalResult: number }) {
         </h2>
 
         <Input
-          label={t("Search by ID #...")}
+          label={t("Search by customer or ID #...")}
           type="search"
           inputMode="search"
           size="md"
-          autoComplete="on"
           icon={<FaSearch className="mt-[6px]" />}
           value={filter.search}
-          autoFocus
+          //A tap on a customer opens this page too: a phone must not open its keyboard then.
+          autoFocus={!filterProps.exact}
           className="mt-1 md:w-72"
           labelProps={{ className: "mt-1" }}
-          onChange={(v) => setFilter((p) => ({ ...p, search: v.target.value }))}
+          onChange={(v) =>
+            setFilter((p) => ({ ...p, search: v.target.value, exact: false }))
+          }
           errorMsg={undefined}
           hideError={undefined}
           required={false}

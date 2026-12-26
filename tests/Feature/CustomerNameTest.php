@@ -1,0 +1,573 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Bill;
+use App\Models\BillPayment;
+use App\Models\Business;
+use App\Models\Product;
+use App\Models\User;
+use App\Support\CustomerName;
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\TestWith;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * An optional name on a bill that is not paid yet: the shop finds a debt by the name of the
+ * customer. Only the accounts of the shop can see a name.
+ */
+class CustomerNameTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const NAME = 'Abu Omar, building 4';
+
+    private User $owner;
+    private User $cashier;
+    private Product $rice; // 32 each
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['features.payments_enabled' => false]);
+        $this->travelTo('2026-06-17 10:00:00');
+        $this->owner = $this->shop();
+        $this->cashier = $this->user('Cashier', $this->owner->business);
+        $this->rice = $this->product($this->owner);
+        $this->actingAs($this->owner);
+    }
+
+    private function user(string $role, ?Business $business = null): User
+    {
+        return User::factory()->create([
+            'role' => $role, 'email_verified_at' => now(), 'deleted_at' => null,
+            'business_id' => $business->id ?? Business::factory(),
+        ]);
+    }
+
+    private function shop(): User
+    {
+        $owner = $this->user('Owner');
+        $owner->business->update(['taxPercent' => 0, 'currency' => '$']);
+        return $owner;
+    }
+
+    private function product(User $owner): Product
+    {
+        return Product::factory()->create([
+            'name' => 'Rice', 'price' => 32, 'stock' => 1000, 'img' => null, 'barcode' => null, 'description' => null,
+            'business_id' => $owner->business_id, 'createdBy_id' => $owner->id,
+        ]);
+    }
+
+    /** Another person, in another browser: the session holds the password hash of the first user. */
+    private function signInAs(User $user): static
+    {
+        $this->flushSession();
+        return $this->actingAs($user);
+    }
+
+    private function submit(?float $cash, ?string $name, array $more = []): TestResponse
+    {
+        return $this->post(route('bill.store'), $more + [
+            'cashReceived' => $cash, 'customerName' => $name,
+            'bill_details' => [['product_id' => $this->rice->id, 'quantity' => 10]],
+        ]);
+    }
+
+    /** A sale of 320 with $cash at the sale. */
+    private function sell(?float $cash, ?string $name = null, array $more = []): Bill
+    {
+        $this->submit($cash, $name, $more)->assertSessionHasNoErrors();
+        return Bill::findOrFail(session('createdUpdatedBillId'));
+    }
+
+    /** The request of the edit page of the bill, as it is now. */
+    private function edit(Bill $bill, int $quantity, array $more = []): TestResponse
+    {
+        $bill->refresh();
+        return $this->post(route('bill.store'), $more + [
+            'id' => $bill->id, 'newId' => strtolower((string) Str::ulid()), 'lastEditId' => $bill->editId, 'rest' => 'later',
+            'payments' => $bill->payments->map->only('id')->all(), 'total' => $quantity * 32,
+            'bill_details' => [['product_id' => $this->rice->id, 'quantity' => $quantity]],
+        ]);
+    }
+
+    private function pay(Bill $bill, float $amount, float $owed): TestResponse
+    {
+        return $this->from(route('bill.index'))->post(route('bill.payment.store', $bill), [
+            'id' => strtolower((string) Str::ulid()), 'amount' => $amount, 'method' => 'cash', 'owed' => $owed,
+        ]);
+    }
+
+    private function rename(Bill $bill, ?string $name, ?string $shown): TestResponse
+    {
+        return $this->from(route('bill.index'))->patch(route('bill.update', $bill), ['customerName' => $name, 'shownName' => $shown]);
+    }
+
+    private function props(TestResponse $response): array
+    {
+        return json_decode(json_encode($response->assertOk()->viewData('page')['props']), true);
+    }
+
+    /** The page data of the Bills page after a search. */
+    private function find(string $search, bool $unpaid = true, bool $exact = false): array
+    {
+        $response = $this->post(route('bill.search'), ['search' => $search, 'unpaid' => $unpaid, 'exact' => $exact]);
+        $this->assertStringNotContainsString(rawurlencode($search ?: 'none'), $response->headers->get('Location'));
+        return $this->props($this->get($response->headers->get('Location')));
+    }
+
+    /** The names of the bills that a search finds. */
+    private function namesOf(string $search, bool $unpaid = true, bool $exact = false): array
+    {
+        return array_column($this->find($search, $unpaid, $exact)['bills']['data'], 'customerName');
+    }
+
+    public function test_the_key_of_a_name_is_the_same_as_in_the_browser(): void
+    {
+        foreach (json_decode(file_get_contents(base_path('tests/customer-names.json')), true)['keys'] as [$name, $key])
+            $this->assertSame($key, CustomerName::key($name), json_encode($name));
+        $this->assertSame(CustomerName::MAX, mb_strlen(CustomerName::key(str_repeat('ﷺ', 100))));
+    }
+
+    #[TestWith(['  Abu   Omar  ', 'Abu Omar'])]
+    #[TestWith(["Abu\nOmar\t4", 'Abu Omar 4'])]
+    #[TestWith(["\u{202E}Omar\u{202C} \u{200F}4", 'Omar 4'])]
+    #[TestWith(['<b>Omar</b> & "Sons"', '<b>Omar</b> & "Sons"'])]
+    #[TestWith(["\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} Sara", "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} Sara"])]
+    #[TestWith([" \u{200B}\u{200F} ", null])]
+    #[TestWith(['', null])]
+    #[TestWith(["Omar\xC3", 'Omar?'])]
+    public function test_the_stored_name(string $name, ?string $stored): void
+    {
+        $this->assertSame($stored, CustomerName::clean($name));
+    }
+
+    public function test_a_sale_on_credit_can_have_a_name(): void
+    {
+        $named = $this->sell(0, '  Abu Omar,  building 4 ');
+        $part = $this->sell(100, str_repeat('ع', 100));
+        $this->assertSame([self::NAME, str_repeat('ع', 100)], [$named->readCustomerName(), $part->readCustomerName()]);
+        // A sale without a name works as before, and so does a page of an older version.
+        $this->assertNull($this->sell(0)->readCustomerName());
+        $this->post(route('bill.store'), ['cashReceived' => 0, 'bill_details' => [['product_id' => $this->rice->id, 'quantity' => 1]]])
+            ->assertSessionHasNoErrors();
+
+        // A bill that is paid gets no name.
+        foreach ([320, 500, null] as $cash)
+            $this->assertNull($this->sell($cash, self::NAME)->readCustomerName());
+        $this->submit(0, str_repeat('a', 101))->assertSessionHasErrors('customerName');
+    }
+
+    /** The answer of the first Submit was lost. */
+    public function test_a_cart_submitted_again_shows_the_name_of_the_saved_bill(): void
+    {
+        $id = '01jxs0000000000000000000aa';
+        $this->sell(0, self::NAME, ['newId' => $id]);
+
+        foreach ([[self::NAME, 'same', true], ['Sara', 'name', false], [null, 'name', false]] as [$name, $again, $isSame]) {
+            $this->submit(0, $name, ['newId' => $id])->assertRedirect(route('bill.create', ['saved' => $id, 'again' => $again]));
+            $this->get(route('bill.create', ['saved' => $id, 'again' => $again]))->assertInertia(fn (Assert $page) => $page
+                ->where('savedBefore.customerName', self::NAME)->where('savedBefore.sameName', $isSame)->where('savedBefore.samePayment', true)->etc());
+        }
+        $this->submit(50, 'Sara', ['newId' => $id])->assertRedirect(route('bill.create', ['saved' => $id, 'again' => 'payment']));
+        $this->assertSame(1, Bill::count());
+
+        // Another shop cannot read it.
+        $this->signInAs($this->shop())->get(route('bill.create', ['saved' => $id, 'again' => 'same']))
+            ->assertInertia(fn (Assert $page) => $page->where('savedBefore', null)->etc());
+    }
+
+    public function test_the_list_shows_the_name_to_the_shop(): void
+    {
+        $this->sell(0, self::NAME);
+        $this->travel(1)->hours();
+        $this->sell(0);
+
+        foreach ([$this->owner, $this->cashier] as $user) {
+            $props = $this->props($this->signInAs($user)->get(route('bill.index', ['unpaid' => 1])));
+            $this->assertSame([self::NAME, null], array_column($props['bills']['data'], 'customerName'));
+            $this->assertArrayNotHasKey('customerKey', $props['bills']['data'][0]);
+            // Only a search has customers.
+            $this->assertNull($props['customers']);
+        }
+    }
+
+    #[TestWith(['omar'])]
+    #[TestWith(['OMAR, Build'])]
+    #[TestWith(['  building   4'])]
+    #[TestWith(['building ٤'])]
+    public function test_the_search_finds_a_part_of_a_name(string $search): void
+    {
+        foreach ([self::NAME, 'Sara', null] as $name)
+            $this->sell(0, $name);
+        $this->assertSame([self::NAME], $this->namesOf($search));
+    }
+
+    #[TestWith(['احمد'])]
+    #[TestWith(['أحمد ابراهيم'])]
+    #[TestWith(['إبراهيم الفائزه'])]
+    #[TestWith(['الفايزة'])]
+    public function test_the_search_finds_an_arabic_name_with_other_letters(string $search): void
+    {
+        foreach (['أحمد إبراهيم الفائزة', 'سارة'] as $name)
+            $this->sell(0, $name);
+        $this->assertSame(['أحمد إبراهيم الفائزة'], $this->namesOf($search));
+        $this->assertSame(['سارة'], $this->namesOf('ساره'));
+    }
+
+    /** "%" and "_" are letters, and no text ends in an error page. */
+    public function test_the_search_with_special_letters(): void
+    {
+        foreach (['50%_off', 'Omar 😀', 'Omar 😎', '<b>x</b>', "O'Brien"] as $name)
+            $this->sell(0, $name);
+        $this->assertSame(['50%_off'], $this->namesOf('%'));
+        $this->assertSame(['50%_off'], $this->namesOf('_'));
+        $this->assertSame(['Omar 😀'], $this->namesOf('😀'));
+        $this->assertSame(['Omar 😎'], $this->namesOf('omar 😎', exact: true));
+        $this->assertSame(["O'Brien"], $this->namesOf("o'b"));
+        $this->assertSame(['<b>x</b>'], $this->namesOf('<b>'));
+        foreach (["'; --", '\\', str_repeat('ع', 5000)] as $text)
+            $this->assertSame([], $this->namesOf($text));
+        $this->assertCount(5, $this->namesOf(''));
+    }
+
+    public function test_a_number_is_found_as_before(): void
+    {
+        $bill = $this->sell(0, 'Abu Omar');
+        $other = $this->sell(0, substr($bill->id, -4)); // a name that is a part of the number
+        $number = substr($bill->id, -8);
+
+        foreach ([$number, "#{$number}", $bill->id] as $search) {
+            $props = $this->find($search);
+            $this->assertSame([$bill->id], array_column($props['bills']['data'], 'id'));
+            $this->assertNull($props['customers']);
+            $this->assertSame($search, $props['filter']['search']);
+        }
+        // A text that is a name shows only the bills with this name, "#" only the numbers.
+        $this->assertSame([$other->id], array_column($this->find(substr($bill->id, -4))['bills']['data'], 'id'));
+        $this->assertSame([$bill->id], array_column($this->find('#' . substr($bill->id, -4))['bills']['data'], 'id'));
+        // The address of a page of an older version.
+        $this->assertSame([$bill->id], array_column($this->props($this->get(route('bill.index', ['search' => $number])))['bills']['data'], 'id'));
+    }
+
+    public function test_the_page_shows_what_a_customer_owes(): void
+    {
+        $this->sell(100, 'Abu Omar'); // 220
+        $this->travel(1)->days();
+        $this->sell(0, 'abu omar'); // 320
+        $this->sell(0, 'Omar'); // 320
+        $this->sell(320); // paid
+        $this->pay($this->sell(0, 'Omar'), 320, 320)->assertSessionHasNoErrors();
+        $this->travel(1)->days();
+        $this->sell(300, 'Sara'); // 20
+
+        // One customer, with two spellings.
+        $props = $this->find('abu');
+        $this->assertSame(2, $props['bills']['total']);
+        $this->assertCount(1, $props['customers']);
+        $customer = $props['customers'][0];
+        $this->assertContains($customer['name'], ['Abu Omar', 'abu omar']);
+        $this->assertEquals([2, '2026-06-17T10:00:00.000000Z', [['currency' => '$', 'amount' => 540]]], [$customer['count'], $customer['oldest'], $customer['amounts']]);
+
+        // A text that is in two names: both customers. Then one of them alone.
+        $this->assertEqualsCanonicalizing([540, 320], array_map(fn ($c) => $c['amounts'][0]['amount'], $this->find('omar')['customers']));
+        $props = $this->find('Omar', exact: true);
+        $this->assertSame([1, ['Omar']], [$props['bills']['total'], array_column($props['customers'], 'name')]);
+        $this->assertSame(['Omar', true], [$props['filter']['search'], $props['filter']['exact']]);
+        // The paid bill is in the list of all bills. The debt is the same.
+        $props = $this->find('Omar', unpaid: false, exact: true);
+        $this->assertEquals([2, 320], [$props['bills']['total'], $props['customers'][0]['amounts'][0]['amount']]);
+        // The line for all customers does not change.
+        $this->assertEquals([4, 880], [$props['unpaid']['count'], $props['unpaid']['amounts'][0]['amount']]);
+    }
+
+    public function test_a_customer_who_paid_owes_nothing(): void
+    {
+        $bill = $this->sell(0, 'Sara');
+        $this->pay($bill, 320, 320)->assertSessionHasNoErrors();
+
+        $this->assertSame([0, []], [$this->find('sara')['bills']['total'], $this->find('sara')['customers']]);
+        // The name stays on the paid bill: the shop finds it when the customer says "I paid".
+        $this->assertSame(['Sara'], $this->namesOf('sara', unpaid: false));
+        // A wrong payment is removed: the debt has its name again.
+        $this->delete(route('bill.payment.destroy', [$bill, BillPayment::sole()]))->assertSessionHasNoErrors();
+        $this->assertSame(['Sara'], array_column($this->find('sara')['customers'], 'name'));
+    }
+
+    public function test_the_debts_of_one_customer_in_two_currencies(): void
+    {
+        $this->sell(0, 'Sara');
+        $this->owner->business->update(['currency' => '€']);
+        $this->sell(300, 'Sara');
+
+        $this->assertEquals([['currency' => '$', 'amount' => 320], ['currency' => '€', 'amount' => 20]], $this->find('sara')['customers'][0]['amounts']);
+    }
+
+    public function test_the_checkout_offers_the_customers_who_owe_money(): void
+    {
+        $sara = $this->sell(0, 'Sara');
+        $this->travel(1)->hours();
+        $this->sell(100, self::NAME);
+        $this->sell(0);
+        $this->pay($this->sell(0, 'Paid Person'), 320, 320);
+
+        // The customer with the newest bill first.
+        $customers = $this->signInAs($this->cashier)->getJson(route('bill.customers'))->assertOk()->json();
+        $this->assertEquals([[self::NAME, 220], ['Sara', 320]], array_map(fn ($c) => [$c['name'], $c['amounts'][0]['amount']], $customers));
+        $this->assertSame(['name', 'count', 'oldest', 'amounts'], array_keys($customers[0]));
+        // Without the bill that the page edits.
+        $this->getJson(route('bill.customers', ['without' => $sara->id]))->assertJsonCount(1)->assertJsonPath('0.name', self::NAME);
+    }
+
+    public function test_another_shop_never_sees_a_name(): void
+    {
+        $bill = $this->sell(0, self::NAME);
+        $stranger = $this->shop();
+
+        $this->signInAs($stranger);
+        foreach ([$this->find('omar'), $this->find('omar', unpaid: false), $this->find(self::NAME, exact: true), $this->props($this->get(route('bill.index')))] as $props) {
+            $this->assertSame(0, $props['bills']['total']);
+            $this->assertEmpty($props['customers']);
+        }
+        $this->getJson(route('bill.customers'))->assertOk()->assertExactJson([]);
+        $this->getJson(route('bill.customers', ['without' => $bill->id]))->assertExactJson([]);
+        $this->rename($bill, 'Stolen', self::NAME)->assertForbidden();
+        $this->rename($bill, null, null)->assertForbidden();
+        $this->get(route('bill.edit', $bill))->assertForbidden();
+
+        // A visitor without an account.
+        auth()->logout();
+        $this->flushSession();
+        $this->get(route('bill.customers'))->assertRedirect(route('login'));
+        $this->post(route('bill.search'), ['search' => 'omar'])->assertRedirect(route('login'));
+        $this->rename($bill, null, self::NAME)->assertRedirect(route('login'));
+        $this->assertSame(self::NAME, $bill->readCustomerName());
+    }
+
+    /** Each person with the link can read the page of the receipt. It is also the page that prints. */
+    public function test_the_receipt_page_does_not_have_the_name(): void
+    {
+        $this->withoutVite();
+        $unpaid = $this->sell(0, self::NAME);
+        $paid = $this->sell(0, self::NAME);
+        $this->pay($paid, 320, 320);
+        $this->edit($paid, 10)->assertSessionHasNoErrors();
+
+        $viewers = ['the owner' => $this->owner, 'a cashier' => $this->cashier, 'another shop' => $this->shop(), 'a customer' => null];
+        foreach ($viewers as $who => $viewer) foreach ([$unpaid, $paid] as $bill) foreach ([[], ['print' => 'true']] as $query) {
+            $this->flushSession();
+            $viewer ? $this->actingAs($viewer) : auth()->logout();
+            $html = $this->get(route('bill.show', [$bill, ...$query]))->assertOk();
+            $json = $this->get(route('bill.show', [$bill, ...$query]), ['X-Inertia' => 'true', 'X-Inertia-Version' => $html->viewData('page')['version']])->assertOk();
+            foreach ([$html, $json] as $response)
+                foreach (['customerName', 'customerKey', 'Abu Omar', 'abu omar'] as $private)
+                    $this->assertStringNotContainsString($private, $response->getContent(), "{$who} can read: {$private}");
+        }
+    }
+
+    /** The receipt page of an older version sends the complete row of the bill to each visitor. */
+    public function test_an_older_version_cannot_read_a_name(): void
+    {
+        $bill = $this->sell(0, self::NAME);
+
+        // A bill in any JSON, when the code does not ask for the name.
+        $this->assertStringNotContainsString('Omar', Bill::with('payments')->findOrFail($bill->id)->toJson());
+        $this->assertStringNotContainsString('Omar', Bill::withCustomerName()->findOrFail($bill->id)->toJson());
+        if (DB::getDriverName() === 'mysql') {
+            $row = (array) DB::table('bills')->where('id', $bill->id)->first();
+            $this->assertArrayNotHasKey('customerName', $row);
+            $this->assertStringNotContainsString('omar', strtolower(json_encode($row)));
+        }
+        // The older version writes and changes bills without the new columns.
+        DB::table('bills')->insert(['id' => '01jxs0000000000000000000aa', 'business_id' => $bill->business_id, 'createdBy_id' => $this->owner->id, 'cashReceived' => 0, 'total' => 5]);
+        DB::table('bills')->where('id', $bill->id)->update(['cashReceived' => 1]);
+        $this->assertSame([self::NAME, null], [$bill->readCustomerName(), Bill::find('01jxs0000000000000000000aa')->readCustomerName()]);
+    }
+
+    public function test_the_other_pages_do_not_have_the_name(): void
+    {
+        $this->sell(0, self::NAME);
+        foreach ([route('product.index'), route('bill.create'), route('business.edit'), route('profile.edit')] as $url)
+            $this->assertStringNotContainsStringIgnoringCase('omar', json_encode($this->props($this->get($url)), JSON_UNESCAPED_UNICODE), $url);
+    }
+
+    public function test_a_name_can_be_added_changed_and_removed(): void
+    {
+        $bill = $this->sell(0);
+
+        foreach ([['Abu Omr', null, 'The name is saved.'], [self::NAME, 'Abu Omr', 'The name is saved.'], [null, self::NAME, 'The name is removed.']] as [$name, $shown, $message]) {
+            // Also by a cashier who did not make the bill.
+            $this->signInAs($this->cashier)->rename($bill, $name, $shown)->assertSessionHasNoErrors()
+                ->assertRedirect(route('bill.index'))->assertSessionHas('success', $message);
+            $this->assertSame($name, $bill->readCustomerName());
+            $this->assertSame($name === null ? [] : [$name], $this->namesOf('abu om'));
+        }
+        $this->assertNull(DB::table('bills')->where('id', $bill->id)->value('customerKey'));
+        $this->rename($bill, str_repeat('a', 101), null)->assertSessionHasErrors('customerName');
+        $this->patch(route('bill.update', $bill), [])->assertSessionHasErrors(['customerName', 'shownName']);
+    }
+
+    /** The receipt shows the date of the last change, and the limit of the plan counts `updated_at`. */
+    public function test_a_name_does_not_change_the_date_of_the_bill(): void
+    {
+        $bill = $this->sell(0);
+        $this->edit($bill, 9)->assertSessionHasNoErrors();
+        $before = DB::table('bills')->where('id', $bill->id)->first(['updated_at', 'editId', 'total', 'cashReceived']);
+        $this->travel(5)->days();
+
+        $this->rename($bill, self::NAME, null)->assertSessionHasNoErrors();
+
+        $this->assertEquals($before, DB::table('bills')->where('id', $bill->id)->first(['updated_at', 'editId', 'total', 'cashReceived']));
+        $this->assertSame('2026-06-17T10:00:00.000000Z', $this->props($this->get(route('bill.show', $bill)))['bill']['changed_at']);
+    }
+
+    public function test_a_paid_bill_keeps_its_name_until_the_shop_removes_it(): void
+    {
+        $named = $this->sell(0, 'Abu Omr');
+        $this->pay($named, 320, 320)->assertSessionHasNoErrors();
+        $this->rename($named, self::NAME, 'Abu Omr')->assertSessionHasNoErrors();
+        $this->assertSame(self::NAME, $named->readCustomerName());
+        $this->rename($named, null, self::NAME)->assertSessionHasNoErrors();
+
+        // Then it is a paid bill without a name: it gets no name again.
+        foreach ([$named, $this->sell(320), $this->sell(null)] as $paid) {
+            $this->rename($paid, 'Sara', null)->assertSessionHasErrors(['customerName' => 'This bill is paid already. Nothing was saved.']);
+            $this->assertNull($paid->readCustomerName());
+        }
+    }
+
+    public function test_a_name_that_changed_in_another_window_is_not_overwritten(): void
+    {
+        $bill = $this->sell(0);
+        $this->rename($bill, self::NAME, null)->assertSessionHasNoErrors();
+
+        // The second window was open before.
+        $this->rename($bill, 'Omar', null)->assertSessionHasErrors(['customerName' => 'This name was changed in another window. Check it, then save again.']);
+        $this->rename($bill, null, 'Omar')->assertSessionHasErrors('customerName');
+        $this->assertSame(self::NAME, $bill->readCustomerName());
+        // The same request again, after a lost answer.
+        $this->rename($bill, self::NAME, null)->assertSessionHasNoErrors();
+
+        $this->delete(route('bill.destroy', $bill));
+        $this->rename($bill, 'Omar', self::NAME)->assertRedirect(route('bill.index'))->assertSessionHas('error');
+    }
+
+    public function test_an_edit_and_the_name(): void
+    {
+        $bill = $this->sell(0, 'Abu Omr');
+        $this->get(route('bill.edit', $bill))->assertInertia(fn (Assert $page) => $page->where('bill.customerName', 'Abu Omr')->missing('bill.customerKey')->etc());
+
+        // The page did not change the name, so it does not send it. Another window changed it meanwhile.
+        $this->rename($bill, self::NAME, 'Abu Omr');
+        $this->edit($bill, 9)->assertSessionHasNoErrors();
+        $this->assertSame(self::NAME, $bill->readCustomerName());
+
+        $this->edit($bill, 8, ['customerName' => 'Sara'])->assertSessionHasNoErrors();
+        $this->assertSame('Sara', $bill->readCustomerName());
+        $this->edit($bill, 7, ['customerName' => null])->assertSessionHasNoErrors();
+        $this->assertNull($bill->readCustomerName());
+
+        // The edit makes a debt of a paid bill, or pays all of a debt.
+        $paid = $this->sell(320);
+        $this->edit($paid, 11, ['customerName' => 'Sara'])->assertSessionHasNoErrors();
+        $this->assertSame('Sara', $paid->readCustomerName());
+        $this->edit($bill, 8, ['rest' => 'cash', 'customerName' => 'Sara'])->assertSessionHasNoErrors();
+        $this->assertNull($bill->readCustomerName());
+    }
+
+    /** The answer of the first edit was lost, and the cashier changed the name before the second Submit. */
+    public function test_an_edit_sent_again_with_another_name_is_not_a_silent_success(): void
+    {
+        $bill = $this->sell(0, 'Abu Omr');
+        $edit = ['newId' => '01jxs0000000000000000000aa', 'lastEditId' => null, 'payments' => []];
+        $this->edit($bill, 9, $edit + ['customerName' => self::NAME])->assertSessionHasNoErrors();
+
+        $this->edit($bill, 9, $edit + ['customerName' => self::NAME])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $this->edit($bill, 9, $edit)->assertSessionHasNoErrors();
+        $this->edit($bill, 9, $edit + ['customerName' => 'Sara'])->assertSessionHasErrors('serverError');
+        $this->assertSame(self::NAME, $bill->readCustomerName());
+    }
+
+    /** The web server writes each address to its log, and other pages get it as the referring page. */
+    public function test_no_address_has_a_name(): void
+    {
+        for ($i = 0; $i < 16; $i++)
+            $this->sell(0, self::NAME);
+        $response = $this->post(route('bill.search'), ['search' => self::NAME, 'unpaid' => 1, 'exact' => 1]);
+        $url = $response->assertRedirect()->headers->get('Location');
+        $props = $this->props($this->get($url));
+        $this->assertSame([16, self::NAME], [$props['bills']['total'], $props['filter']['search']]);
+
+        $page = $this->get($url)->viewData('page');
+        $addresses = [$url, $page['url'], ...array_filter(array_column($props['bills']['links'], 'url')), $props['bills']['next_page_url'], $props['ziggy']['location']];
+        foreach ($addresses as $address)
+            foreach (['omar', 'building'] as $part)
+                $this->assertStringNotContainsStringIgnoringCase($part, urldecode($address) . base64_decode(urldecode(Str::after($address, 'q='))));
+        // The next page has the same search.
+        $this->assertSame([self::NAME], array_column($this->props($this->get($props['bills']['next_page_url']))['bills']['data'], 'customerName'));
+
+        // An address that somebody changed is not an error page.
+        foreach (['x', substr($url, -20), base64_encode('{"search":"omar"}')] as $q)
+            $this->assertSame([16, ''], [($p = $this->props($this->get(route('bill.index', ['q' => $q]))))['bills']['total'], $p['filter']['search']]);
+        // The name is in no message either: a message stays in the session.
+        $this->rename(Bill::first(), 'Sara', self::NAME);
+        $this->assertStringNotContainsString('Omar', json_encode(session()->all()));
+    }
+
+    public function test_a_deleted_bill_takes_its_name_with_it(): void
+    {
+        $bill = $this->sell(0, self::NAME);
+        $this->delete(route('bill.destroy', $bill))->assertSessionHasNoErrors();
+        $this->assertSame([0, null], [$this->find('omar', unpaid: false)['bills']['total'], $this->find('omar')['customers']]);
+    }
+
+    private function migration(): Migration
+    {
+        // MySQL ends the transaction of the test at a change of the schema: the next test starts with a new database.
+        RefreshDatabaseState::$migrated = false;
+        return require database_path('migrations/9-2026_12_26_000001_add_customer_name_to_bills.php');
+    }
+
+    /** MySQL saves each statement of a migration at once, so a stop can come between any two of them. */
+    public function test_the_migration_continues_after_a_stop_anywhere(): void
+    {
+        $bill = $this->sell(0, self::NAME);
+        $migration = $this->migration();
+        $schema = fn () => [Schema::getColumns('bills'), Schema::getIndexes('bills'), Schema::getForeignKeys('bills')];
+        $complete = $schema();
+
+        $left = null; // the statements until the stop; null: no stop
+        DB::listen(function ($query) use (&$left) {
+            if ($left !== null && !preg_match('/^(select|pragma)/i', $query->sql) && --$left === 0)
+                throw new RuntimeException('stop');
+        });
+        for ($stops = 0; $stops < 10; $stops++) {
+            $migration->down();
+            $migration->down(); // safe to run again
+            $this->assertFalse(Schema::hasColumn('bills', 'customerName'));
+            $left = $stops + 1;
+            try {
+                $migration->up();
+                break; // no statement is left
+            } catch (RuntimeException $e) {
+                $this->assertSame('stop', $e->getMessage());
+            } finally {
+                $left = null;
+            }
+            $migration->up();
+            $this->assertEquals($complete, $schema(), "after statement {$stops}");
+        }
+        $this->assertSame(3, $stops);
+        $this->assertSame([0.0, null], [$bill->fresh()->cashReceived, $bill->readCustomerName()]);
+    }
+}

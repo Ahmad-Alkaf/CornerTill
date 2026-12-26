@@ -14,7 +14,7 @@ import { keepCart } from "@/Utilities/keptCart";
 import ulid from "@/Utilities/ulid";
 import cartTotal, { cartKey } from "@/Utilities/cartTotal";
 import billTotals from "@/Utilities/billTotals";
-import { editPayment } from "@/Utilities/billPayments";
+import { canHaveName, editPayment } from "@/Utilities/billPayments";
 import onLoginReload from "@/Utilities/onLoginReload";
 import refreshCart from "@/Utilities/refreshCart";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
@@ -103,10 +103,17 @@ export default function CheckoutModal({
     //What this window shows: the server refuses the bill when a price, a payment, or the
     //bill changed in another window.
     form.transform(
-      (data) =>
+      ({ newName, ...data }) =>
         ({
           ...data,
           total,
+          //Undefined (not sent): an edit keeps the name, which another person can have
+          //changed on the Bills page.
+          customerName: (
+            edit ? canHaveName(editedBill, edit) : data.rest === "later"
+          )
+            ? newName
+            : undefined,
           ...(edit && {
             lastEditId: (data as IBill).editId,
             payments: editedBill.payments?.map(({ id }) => ({ id })),

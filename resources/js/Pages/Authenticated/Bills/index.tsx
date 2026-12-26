@@ -3,6 +3,7 @@ import AuthenticatedLayout from "@/Layouts/AuthenticatedLayout";
 import {
   AuthPageProps,
   IBill,
+  IDebtor,
   IFilterBill,
   ILaravelPaginate,
   IUnpaidBills,
@@ -16,19 +17,23 @@ import Footer from "@/Layouts/GuestLayout/Partials/Footer";
 import BillsHeader from "./Partials/BillsHeader";
 import { useTranslation } from "react-i18next";
 import { FaCircleCheck } from "react-icons/fa6";
-import ReceivePaymentModal from "@/Components/Modals/ReceivePaymentModal";
 import billTotals from "@/Utilities/billTotals";
 import UnpaidSummary from "./Partials/UnpaidSummary";
+import ReceivePayment from "./Partials/ReceivePayment";
+import showCustomer from "@/Utilities/showCustomer";
 
 export default function Bills({
   auth,
   bills: paginateBills,
   filter,
   unpaid,
+  customers,
 }: AuthPageProps<{
   bills: ILaravelPaginate<IBill>;
   filter: IFilterBill;
   unpaid: IUnpaidBills;
+  /** The customers of the search who owe money. Null: the search is not a name. */
+  customers: IDebtor[] | null;
 }>) {
   const bills: IBill[] = paginateBills.data;
   const [payment, setPayment] = useState<{ bill: IBill; open: boolean }>();
@@ -44,10 +49,14 @@ export default function Bills({
     >
       <Head title={t("Bills")} />
       {payment && paidBill && (
-        <ReceivePaymentModal
+        <ReceivePayment
           key={paidBill.id}
           bill={paidBill}
           totals={billTotals(paidBill, auth.business.taxPercent)}
+          //With another name, the bill can leave the list of this search.
+          onNamed={(customerName) =>
+            setPayment({ ...payment, bill: { ...paidBill, customerName } })
+          }
           isOpen={payment.open}
           requestClose={() => setPayment({ ...payment, open: false })}
         />
@@ -58,7 +67,7 @@ export default function Bills({
       last item will not be shown because dropdown content is display below the
       item and that is outside the table */}
         <div className="mx-auto w-full overflow-x-auto overflow-y-hidden pb-36 pt-6 md:w-11/12 ">
-          <UnpaidSummary unpaid={unpaid} />
+          <UnpaidSummary unpaid={unpaid} customers={customers} filter={filter} />
           <Card
             className="w-full min-w-fit rounded-md"
             placeholder={undefined}
@@ -94,6 +103,9 @@ export default function Bills({
                     key={bill.id}
                     bill={bill}
                     onReceivePayment={() => setPayment({ bill, open: true })}
+                    onShowCustomer={(name) =>
+                      showCustomer(name, !!filter.unpaid)
+                    }
                   />
                 ))}
               </tbody>

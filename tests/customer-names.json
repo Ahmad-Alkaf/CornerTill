@@ -1,0 +1,30 @@
+{
+  "comment": "The key of a name for the comparison and the search. The server (App\\Support\\CustomerName::key) and the browser (nameKey() in resources/js/Utilities/customerName.ts) must give the same key.",
+  "keys": [
+    ["Abu Omar, building 4", "abu omar building 4"],
+    ["  ABU   omar ", "abu omar"],
+    ["José Ñandú", "jose nandu"],
+    ["Al-Ali", "al ali"],
+    ["-", "-"],
+    ["أحمد إبراهيم آل ٱلسيد", "احمد ابراهيم ال السيد"],
+    ["فاطمة", "فاطمه"],
+    ["مصطفى", "مصطفي"],
+    ["رؤوف الفائز", "رووف الفايز"],
+    ["مُحَمَّد", "محمد"],
+    ["محـــمد", "محمد"],
+    ["کاظم علی", "كاظم علي"],
+    ["أبو عمر، عمارة ٤", "ابو عمر عماره 4"],
+    ["۱۲ علي", "12 علي"],
+    ["علاء", "علاء"],
+    ["Omar 😀", "omar 😀"],
+    ["Omar 😎", "omar 😎"],
+    ["👨‍👩‍👧 Sara", "👨👩👧 sara"],
+    ["İrem", "irem"],
+    ["ＡＢＣ １", "abc 1"],
+    ["O'Brien", "o'brien"],
+    ["<b>Omar</b>", "<b>omar</b>"],
+    ["50%_off", "50%_off"],
+    ["", ""],
+    ["   ", ""]
+  ]
+}

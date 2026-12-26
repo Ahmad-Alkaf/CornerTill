@@ -1,5 +1,5 @@
 import PrimaryMaterialBtn from "@/Components/Buttons/Material/PrimaryMaterialBtn";
-import ReceivePaymentModal from "@/Components/Modals/ReceivePaymentModal";
+import ReceiveBillPaymentModal from "@/Components/Modals/ReceiveBillPaymentModal";
 import { IReceipt } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
 import Num from "@/Utilities/Num";
@@ -39,7 +39,7 @@ export default function OpenPaymentBar({
           </PrimaryMaterialBtn>
         </div>
       )}
-      <ReceivePaymentModal
+      <ReceiveBillPaymentModal
         bill={bill}
         totals={totals}
         isOpen={isOpen}
