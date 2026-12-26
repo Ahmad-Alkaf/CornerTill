@@ -2,6 +2,7 @@
 
 namespace App\Exceptions;
 
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Exceptions\Handler as ExceptionHandler;
 use Sentry\Laravel\Integration;
@@ -36,5 +37,12 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             Integration::captureUnhandledException($e);
         });
+    }
+
+    /** After a 302, a browser sends a PATCH or a DELETE again to the login page, which has only GET and POST. After a 303, it sends a GET. */
+    protected function unauthenticated($request, AuthenticationException $exception)
+    {
+        $response = parent::unauthenticated($request, $exception);
+        return $response->isRedirect() ? $response->setStatusCode(303) : $response;
     }
 }

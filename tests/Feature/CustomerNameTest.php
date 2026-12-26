@@ -531,6 +531,17 @@ class CustomerNameTest extends TestCase
         ]);
     }
 
+    /** 303: after a 302, the browser sends a PATCH to the login page, and the page shows an error. */
+    public function test_a_name_after_the_sign_in_ended_opens_the_login_page(): void
+    {
+        $bill = $this->sell(0);
+        auth()->logout();
+        $this->flushSession();
+        $this->rename($bill, self::NAME, null)->assertStatus(303)->assertRedirect(route('login'));
+        $this->patchJson(route('bill.update', $bill->id), [])->assertStatus(401);
+        $this->assertNull($bill->readCustomerName());
+    }
+
     /** What is owed on each of these bills. */
     private function owed(Bill ...$bills): array
     {
