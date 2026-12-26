@@ -274,14 +274,20 @@ class UnpaidBillsTest extends TestCase
         $this->assertSame(0.0, $this->owed($bill));
     }
 
-    public function test_the_id_of_a_payment_of_another_bill_does_not_stop_a_payment(): void
+    /** The amount can also be the amount of the other bill, so it is not saved. */
+    public function test_the_id_of_a_payment_of_another_bill_saves_nothing(): void
     {
         [$first, $second] = [$this->sell(100), $this->sell(100)];
         $this->pay($first, 5, 220, ['id' => '01jxs0000000000000000000aa'])->assertSessionHasNoErrors();
 
-        $this->pay($second, 7, 220, ['id' => '01jxs0000000000000000000aa'])->assertSessionHasNoErrors();
+        foreach ([5, 7] as $amount)
+            $this->pay($second, $amount, 220, ['id' => '01jxs0000000000000000000aa'])->assertSessionMissing('success')->assertSessionHasErrors([
+                'amount' => 'This payment was sent before for other bills, so nothing was saved now. Check the customer and the amount, then save again.', 'id',
+            ]);
 
-        $this->assertSame([215.0, 213.0], [$this->owed($first), $this->owed($second)]);
+        $this->assertSame([215.0, 220.0], [$this->owed($first), $this->owed($second)]);
+        // The page makes a new ID.
+        $this->pay($second, 7, 220)->assertSessionHasNoErrors();
     }
 
     public function test_a_payment_for_a_bill_that_was_deleted_goes_back_to_the_list(): void

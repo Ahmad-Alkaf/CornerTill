@@ -96,5 +96,6 @@
     "Payment saved. All bills of this customer are paid.": "تم حفظ الدفعة. كل فواتير هذا العميل مدفوعة بالكامل.",
     "This customer owes nothing now. Nothing was saved.": "لا يوجد مبلغ مستحق على هذا العميل الآن. لم يُحفظ شيء.",
     "The bills of this customer changed in another window. The customer owes :amount now. Save again only if this is new money.": "تغيّرت فواتير هذا العميل في نافذة أخرى. المستحق على العميل الآن :amount. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا.",
-    "A payment of :amount was saved before your last change. Check the bills of this customer. Save again only if this is new money.": "حُفظت دفعة بمبلغ :amount قبل تعديلك الأخير. راجع فواتير هذا العميل. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا."
+    "A payment of :amount was saved before your last change. Check the bills of this customer. Save again only if this is new money.": "حُفظت دفعة بمبلغ :amount قبل تعديلك الأخير. راجع فواتير هذا العميل. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا.",
+    "This payment was sent before for other bills, so nothing was saved now. Check the customer and the amount, then save again.": "أُرسلت هذه الدفعة من قبل لفواتير أخرى، لذلك لم يُحفظ شيء الآن. تحقق من العميل والمبلغ، ثم احفظ مرة أخرى."
 }

@@ -611,6 +611,58 @@ class CustomerNameTest extends TestCase
         $this->assertEquals(560, BillPayment::sum('amount'));
     }
 
+    /** A window that kept the payment of the customer before it: no success for the wrong customer, and no payment. */
+    public function test_the_id_of_a_payment_of_another_customer_saves_nothing(): void
+    {
+        $bills = [$this->sell(0, 'Abu Omar'), $this->sell(0, 'Sara')];
+        $stranger = $this->shop();
+        $id = '01jxs0000000000000000000ab';
+        $message = 'This payment was sent before for other bills, so nothing was saved now. Check the customer and the amount, then save again.';
+        $this->payAll('Abu Omar', 100, 320, ['id' => $id])->assertSessionHasNoErrors();
+
+        foreach ([100, 50] as $amount)
+            $this->payAll('Sara', $amount, 320, ['id' => $id])->assertSessionMissing('success')->assertSessionHasErrors(['amount' => $message, 'id']);
+        $this->payAll('Nobody', 100, 320, ['id' => $id])->assertSessionHasErrors(['amount' => $message]);
+        // Also when the first request is not ready yet.
+        $first = BillPayment::sole();
+        BillPayment::creating(fn (BillPayment $new) => DB::table('bill_payments')->insert(['id' => $new->id, 'bill_id' => $bills[0]->id, 'amount' => 1, 'method' => 'cash']));
+        try {
+            $this->payAll('Sara', 100, 320)->assertSessionHasErrors(['amount' => $message]);
+        } finally {
+            BillPayment::flushEventListeners();
+        }
+        // The bill of the payment has another name now.
+        $this->rename($bills[0], 'Omar', 'Abu Omar');
+        $this->payAll('Abu Omar', 100, 320, ['id' => $id])->assertSessionHasErrors(['amount' => $message]);
+        $this->assertEquals([220, 320], $this->owed(...$bills));
+
+        // Another shop, also with a customer of this name.
+        $this->signInAs($stranger)->payAll('Omar', 100, 320, ['id' => $id])->assertSessionMissing('success')->assertSessionHasErrors(['amount' => $message]);
+        $this->assertSame([$first->id], BillPayment::pluck('id')->all());
+    }
+
+    public function test_one_payment_for_more_than_ten_bills(): void
+    {
+        for ($i = 0; $i < 12; $i++)
+            $this->sell(310, 'Sara'); // each owes 10
+        $id = '01jxs0000000000000000000ab';
+        foreach ([1, 2] as $try)
+            $this->payAll('Sara', 115, 120, ['id' => $id])->assertSessionHas('success', "Payment saved. The customer still owes $\u{202F}5.");
+        $this->assertEquals([12, 115], [BillPayment::count(), BillPayment::sum('amount')]);
+        $this->assertSame(range(0, 11), BillPayment::orderBy('id')->pluck('id')->map(fn ($id) => (int) substr($id, -4))->all());
+    }
+
+    /** The shop changed its currency after the sales. */
+    public function test_the_messages_have_the_currency_of_the_bills(): void
+    {
+        $this->sell(0, 'Sara');
+        $this->owner->business->update(['currency' => '€']);
+        $this->actingAs($this->owner->fresh());
+        $this->payAll('Sara', 20, 320)->assertSessionHas('success', "Payment saved. The customer still owes $\u{202F}300.");
+        $this->payAll('Sara', 20, 320)->assertSessionHasErrors(['amount' => "The bills of this customer changed in another window. The customer owes $\u{202F}300 now. Save again only if this is new money."]);
+        $this->payAll('Sara', 301, 300)->assertSessionHasErrors(['amount' => "The customer owes only $\u{202F}300."]);
+    }
+
     /** All or nothing: an error at the second bill also removes the payment of the first one. */
     public function test_a_payment_for_all_bills_is_saved_complete_or_not(): void
     {

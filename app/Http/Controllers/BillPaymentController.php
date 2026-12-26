@@ -8,6 +8,7 @@ use App\Models\Bill;
 use App\Models\BillPayment;
 use App\Models\Business;
 use App\Support\Money;
+use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
@@ -28,18 +29,36 @@ class BillPaymentController extends Controller
     public function store(StoreBillPaymentRequest $request, Bill $bill): RedirectResponse
     {
         $payment = $request->validated();
-        try {
-            $owed = DB::transaction(fn () => $this->save($bill, $payment, $payment['id']), 3);
-        } catch (UniqueConstraintViolationException) {
-            // The ID of a payment of another bill: the server makes a new one.
-            $owed = DB::transaction(fn () => $this->save($bill, $payment, null), 3);
-        }
+        $owed = self::saveOnce(fn () => $this->save($bill, $payment));
         if ($owed === null)
             return self::billIsGone();
 
         return redirect()->back()->with('success', $owed > 0
             ? __('Payment saved. The customer still owes :amount.', ['amount' => $this->money($bill, $owed)])
             : __('Payment saved. The bill is paid.'));
+    }
+
+    /** All of $save is saved, or nothing. */
+    private static function saveOnce(Closure $save): mixed
+    {
+        try {
+            return DB::transaction($save, 3);
+        } catch (UniqueConstraintViolationException) {
+            throw self::isOfOtherBills();
+        }
+    }
+
+    /**
+     * The ID of the request is the ID of a payment of other bills. The amount can also be from
+     * there, so nothing is saved, and the message does not say that this customer paid.
+     */
+    private static function isOfOtherBills(): ValidationException
+    {
+        return ValidationException::withMessages([
+            'amount' => __('This payment was sent before for other bills, so nothing was saved now. Check the customer and the amount, then save again.'),
+            // The page makes a new ID for the next payment.
+            'id' => 'used',
+        ]);
     }
 
     /** The digits of $id, the ID of a request for all bills of a customer, that count its payments. */
@@ -57,7 +76,7 @@ class BillPaymentController extends Controller
         // Not locked: a search with a lock can also lock the bills of other customers.
         $ids = $business->bills()->unpaid()->ofCustomer($payment['customerName'], exact: true)->pluck('bills.id');
 
-        [$owed, $currency] = DB::transaction(function () use ($business, $payment, $ids) {
+        [$owed, $currency] = self::saveOnce(function () use ($business, $payment, $ids) {
             // Requests for one of these bills wait for each other here, all in one sequence.
             $bills = $business->bills()->whereKey($ids)->ofCustomer($payment['customerName'], exact: true)
                 ->orderBy('id')->lockForUpdate()->get()
@@ -65,7 +84,7 @@ class BillPaymentController extends Controller
             $owed = $bills->sum(fn (Bill $bill) => $bill->owedCents());
             $currency = $bills->first()?->currency ?? $business->currency;
             return [$owed - $this->saveForBills($bills, $payment, $owed, $currency, $business), $currency];
-        }, 3);
+        });
 
         return redirect()->back()->with('success', $owed > 0
             ? __('Payment saved. The customer still owes :amount.', ['amount' => Money::format($owed, $currency)])
@@ -77,8 +96,12 @@ class BillPaymentController extends Controller
     {
         $amount = Money::cents($payment['amount']);
         $group = substr($payment['id'], 0, -self::COUNTER);
-        $saved = BillPayment::where('id', 'like', $group . '%')->whereIn('bill_id', $business->bills()->select('id'))->get();
+        $saved = BillPayment::where('id', 'like', $group . '%')->get();
         if ($saved->isNotEmpty()) {
+            $isOfCustomer = $business->bills()->ofCustomer($payment['customerName'], exact: true)
+                ->whereKey($saved->pluck('bill_id'))->count() === $saved->count();
+            if (!$isOfCustomer)
+                throw self::isOfOtherBills();
             $savedAmount = $saved->sum(fn (BillPayment $part) => Money::cents($part->amount));
             if ($savedAmount === $amount && $saved->every('method', $payment['method']))
                 return 0;
@@ -109,7 +132,7 @@ class BillPaymentController extends Controller
     }
 
     /** @return int|null what the customer still owes, in cents; null: the bill does not exist any more */
-    private function save(Bill $bill, array $payment, ?string $id): ?int
+    private function save(Bill $bill, array $payment): ?int
     {
         // Requests for one bill wait for each other here.
         $bill = Bill::whereKey($bill->id)->lockForUpdate()->first();
@@ -118,12 +141,11 @@ class BillPaymentController extends Controller
 
         $amount = Money::cents($payment['amount']);
         $owed = $bill->owedCents();
-        if ($id !== null && ($saved = $bill->payments->firstWhere('id', $id))) {
+        if ($saved = $bill->payments->firstWhere('id', $payment['id'])) {
             if (Money::cents($saved->amount) === $amount && $saved->method === $payment['method'])
                 return $owed;
             throw ValidationException::withMessages([
                 'amount' => __('A payment of :amount was saved before your last change. Check the payments of this bill. Save again only if this is new money.', ['amount' => $this->money($bill, Money::cents($saved->amount))]),
-                // The page makes a new ID for the next payment.
                 'id' => 'used',
             ]);
         }
@@ -135,8 +157,7 @@ class BillPaymentController extends Controller
             throw ValidationException::withMessages(['amount' => __('The customer owes only :amount.', ['amount' => $this->money($bill, $owed)])]);
 
         $new = $bill->payments()->make(['amount' => $payment['amount'], 'method' => $payment['method']]);
-        if ($id !== null)
-            $new->id = $id;
+        $new->id = $payment['id'];
         $new->save();
         return $owed - $amount;
     }

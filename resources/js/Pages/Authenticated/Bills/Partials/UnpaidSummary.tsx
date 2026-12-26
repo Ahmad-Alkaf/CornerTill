@@ -4,6 +4,7 @@ import FromDate from "@/Utilities/FromDate";
 import CurrencyAmounts from "@/Components/CurrencyAmounts";
 import useUnpaidBillsText from "@/Utilities/useUnpaidBillsText";
 import showCustomer from "@/Utilities/showCustomer";
+import { nameKey } from "@/Utilities/customerName";
 import ReceiveCustomerPaymentModal from "@/Components/Modals/ReceiveCustomerPaymentModal";
 import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
 import { useTranslation } from "react-i18next";
@@ -35,7 +36,12 @@ export default function UnpaidSummary({
         {t("No unpaid bills for this customer.")}
       </p>
     );
-  if (customers.length === 1) return <OneCustomer customer={customers[0]} />;
+  //The key: the payment window of one customer must not open again for the next one, with
+  //the amount and the request ID of a payment that had no answer.
+  if (customers.length === 1)
+    return (
+      <OneCustomer key={nameKey(customers[0].name)} customer={customers[0]} />
+    );
 
   const more = customers.length - SHOWN_CUSTOMERS;
   return (
