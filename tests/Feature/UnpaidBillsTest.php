@@ -295,7 +295,7 @@ class UnpaidBillsTest extends TestCase
         $bill = $this->sell(100);
         $payment = ['id' => '01jxs0000000000000000000aa', 'amount' => 220, 'method' => 'cash', 'owed' => 220];
         $this->delete(route('bill.destroy', $bill))->assertSessionHasNoErrors();
-        $message = 'This bill was changed or deleted in another window. Open it again on the Bills page.';
+        $message = 'Nothing was saved. This bill was deleted in another window.';
 
         // The list keeps its filter. The page of the bill does not exist any more.
         $list = route('bill.index', ['unpaid' => 1]);

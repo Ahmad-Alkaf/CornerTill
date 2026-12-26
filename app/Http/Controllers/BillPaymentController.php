@@ -213,6 +213,6 @@ class BillPaymentController extends Controller
         $list = route('bill.index');
         $previous = url()->previous();
         return redirect(strtok($previous, '?') === $list ? $previous : $list, 303)
-            ->with('error', __('This bill was changed or deleted in another window. Open it again on the Bills page.'));
+            ->with('error', __('Nothing was saved. This bill was deleted in another window.'));
     }
 }
