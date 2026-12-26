@@ -159,7 +159,13 @@ export interface IUnpaidBills {
   count: number;
   /** Date of the oldest bill that is not paid. */
   oldest: string | null;
-  amounts: { currency: string | null; amount: number }[];
+  amounts: ICurrencyAmount[];
+}
+
+export interface ICurrencyAmount {
+  /** Null only for a bill that is not filled yet. */
+  currency: string | null;
+  amount: number;
 }
 
 export interface ICreateBillDetail {
@@ -270,7 +276,7 @@ export interface IDashboard {
     bills: { value: number; increase: number }; //number of bills (last 7 days)
     productsCount: number; //number of products (all time).
     cashPaymentPercentage: number; //percentage of the received money that was cash (last 7 days)
-    credit: { receivedToday: Record<IPaymentMethod, number>; unpaid: IUnpaidBills } | null; //null: no debt, and no payment after a sale
+    credit: { receivedToday: ({ currency: string } & Record<IPaymentMethod, number>)[]; unpaid: IUnpaidBills } | null; //null: no debt, and no payment after a sale
   };
   charts: {
     billsDailyCount: [number, number, number, number, number, number, number];

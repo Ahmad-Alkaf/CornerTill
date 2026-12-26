@@ -9,9 +9,8 @@ import {
 } from "react-icons/fa6";
 import { StatisticsCardProps } from "./StatisticsCard";
 import { IDashboard } from "@/types";
-import OwedAmounts from "@/Components/OwedAmounts";
+import CurrencyAmounts from "@/Components/CurrencyAmounts";
 import A from "@/Components/Typography/A";
-import Num from "@/Utilities/Num";
 import useUnpaidBillsText from "@/Utilities/useUnpaidBillsText";
 import { useTranslation } from "react-i18next";
 
@@ -47,18 +46,26 @@ export function useStatisticsCardsData({
               title: "Received today",
               tooltip:
                 "The money that came in today: the payments of today's sales, and later payments for older bills",
-              value: credit.receivedToday.cash + credit.receivedToday.digital,
-              showCurrency: true,
+              value: (
+                <CurrencyAmounts
+                  amounts={credit.receivedToday.map((row) => ({
+                    currency: row.currency,
+                    amount: Number((row.cash + row.digital).toFixed(2)),
+                  }))}
+                />
+              ),
               //To compare the cash with the drawer.
               note: (
                 <span className="flex flex-wrap justify-between gap-x-4">
                   {(["cash", "digital"] as const).map((method) => (
-                    <span key={method} className="whitespace-nowrap">
+                    <span key={method}>
                       {t(method === "cash" ? "Cash" : "Digital payment")}:{" "}
-                      <Num
+                      <CurrencyAmounts
                         className="font-semibold text-gray-900"
-                        amount={credit.receivedToday[method]}
-                        showCurrency
+                        amounts={credit.receivedToday.map((row) => ({
+                          currency: row.currency,
+                          amount: row[method],
+                        }))}
                       />
                     </span>
                   ))}
@@ -69,13 +76,7 @@ export function useStatisticsCardsData({
               icon: <FaHourglassHalf className="h-6 w-6 text-white" />,
               title: "Customers owe",
               tooltip: "The money of all bills that is not paid yet",
-              value:
-                credit.unpaid.count === 0 ? (
-                  0
-                ) : (
-                  <OwedAmounts amounts={credit.unpaid.amounts} />
-                ),
-              showCurrency: true,
+              value: <CurrencyAmounts amounts={credit.unpaid.amounts} />,
               note: credit.unpaid.count > 0 && (
                 <A href={route("bill.index", { unpaid: 1 })}>
                   {countText(credit.unpaid.count)}

@@ -1,6 +1,6 @@
 import { IUnpaidBills } from "@/types";
 import FromDate from "@/Utilities/FromDate";
-import OwedAmounts from "@/Components/OwedAmounts";
+import CurrencyAmounts from "@/Components/CurrencyAmounts";
 import useUnpaidBillsText from "@/Utilities/useUnpaidBillsText";
 import { useTranslation } from "react-i18next";
 
@@ -13,7 +13,7 @@ export default function UnpaidSummary({ unpaid }: { unpaid: IUnpaidBills }) {
     <p className="mb-4 flex flex-wrap items-baseline gap-x-6 px-4 text-gray-700 md:px-0">
       <span>
         {t("Customers owe")}:{" "}
-        <OwedAmounts
+        <CurrencyAmounts
           className="text-lg font-semibold text-gray-900"
           amounts={unpaid.amounts}
         />

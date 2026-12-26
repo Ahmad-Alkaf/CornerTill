@@ -117,28 +117,35 @@ class DashboardController extends Controller
 
     /**
      * The money that came in from $from until now, for each method: the payments of the
-     * sales, without the change, and the later payments for bills of any date.
+     * sales, without the change, and the later payments for bills of any date. One row for
+     * each currency: a bill keeps the currency of its sale when the business changes its currency.
      *
-     * @return array{cash: float, digital: float}
+     * @return array<int, array{currency: string, cash: float, digital: float}>
      */
     private function receivedAmounts(Carbon $from): array
     {
         $business = request()->user()->business;
         $paid = Bill::paidAtSaleSql($this->totalSql());
         $sales = $business->bills()->toBase()->where('bills.created_at', '>=', $from)
-            ->selectRaw("SUM(CASE WHEN bills.cashReceived IS NULL THEN 0 ELSE {$paid} END) AS cash")
-            ->selectRaw("SUM(CASE WHEN bills.cashReceived IS NULL THEN {$paid} ELSE 0 END) AS digital")
-            ->first();
-        $later = BillPayment::query()->where('bill_payments.created_at', '>=', $from)
+            ->groupBy('bills.currency', 'method')
+            ->selectRaw("bills.currency, CASE WHEN bills.cashReceived IS NULL THEN 'digital' ELSE 'cash' END AS method, SUM({$paid}) AS received")
+            ->get();
+        $later = BillPayment::query()->toBase()->where('bill_payments.created_at', '>=', $from)
             ->join('bills', 'bills.id', '=', 'bill_payments.bill_id')
             ->where('bills.business_id', $business->id)
-            ->groupBy('bill_payments.method')->selectRaw('bill_payments.method, SUM(bill_payments.amount) AS received')
-            ->pluck('received', 'method');
+            ->groupBy('bills.currency', 'bill_payments.method')
+            ->selectRaw('bills.currency, bill_payments.method, SUM(bill_payments.amount) AS received')
+            ->get();
 
-        return [
-            'cash' => round($sales->cash + ($later['cash'] ?? 0), 2),
-            'digital' => round($sales->digital + ($later['digital'] ?? 0), 2),
-        ];
+        return $sales->concat($later)
+            // A bill that is not filled yet (see totalSql()) has no currency.
+            ->groupBy(fn ($row) => $row->currency ?? $business->currency)->sortKeys()
+            ->map(fn ($rows, $currency) => [
+                'currency' => $currency,
+                'cash' => round($rows->where('method', 'cash')->sum('received'), 2),
+                'digital' => round($rows->where('method', 'digital')->sum('received'), 2),
+            ])
+            ->values()->all();
     }
 
     /**
@@ -228,8 +235,8 @@ class DashboardController extends Controller
     {
         $received = $this->receivedAmounts($this->weekStart());
         // Below 0: the shop gave more back than it received.
-        $cash = max(0, $received['cash']);
-        $digital = max(0, $received['digital']);
+        $cash = max(0, array_sum(array_column($received, 'cash')));
+        $digital = max(0, array_sum(array_column($received, 'digital')));
 
         return $cash + $digital > 0 ? $cash / ($cash + $digital) * 100 : 0;
     }

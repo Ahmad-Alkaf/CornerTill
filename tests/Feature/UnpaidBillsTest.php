@@ -125,6 +125,14 @@ class UnpaidBillsTest extends TestCase
         return $this->get(route('dashboard'))->assertOk()->viewData('page')['props']['dashboard']['cards'];
     }
 
+    /** "Received today" of a shop with one currency. */
+    private function receivedToday(?array $credit = null): array
+    {
+        $rows = ($credit ?? $this->dashboardCards()['credit'])['receivedToday'];
+        $this->assertLessThan(2, count($rows));
+        return ['cash' => $rows[0]['cash'] ?? 0, 'digital' => $rows[0]['digital'] ?? 0];
+    }
+
     public function test_the_list_shows_the_bills_that_are_not_paid_with_the_oldest_first(): void
     {
         $new = $this->sell(100);
@@ -383,7 +391,7 @@ class UnpaidBillsTest extends TestCase
                 $today = fn (string $method) => array_sum(array_column(array_filter($moved,
                     fn ($m) => $m[0] === now()->toDateString() && $m[1] === $method), 2));
                 if ($credit = $this->dashboardCards()['credit'])
-                    $this->assertEquals(['cash' => $today('cash'), 'digital' => $today('digital')], $credit['receivedToday'], $case);
+                    $this->assertEquals(['cash' => $today('cash'), 'digital' => $today('digital')], $this->receivedToday($credit), $case);
                 else // Only a bill whose money did not move after the sale.
                     $this->assertSame([1, 0.0], [count($moved), $owed], $case);
 
@@ -587,7 +595,7 @@ class UnpaidBillsTest extends TestCase
         $this->sell(null, 5); // 160 digital
         $cards = $this->dashboardCards();
         $this->assertEquals(800, $cards['sales']['value']);
-        $this->assertEquals(['cash' => 420, 'digital' => 160], $cards['credit']['receivedToday']);
+        $this->assertEquals(['cash' => 420, 'digital' => 160], $this->receivedToday($cards['credit']));
         $this->assertEquals(220, $cards['credit']['unpaid']['amounts'][0]['amount']);
         $this->assertSame(1, $cards['credit']['unpaid']['count']);
         // 740 cash of 900 in 7 days. The debt of 220 is not in it.
@@ -598,19 +606,19 @@ class UnpaidBillsTest extends TestCase
         $this->pay($credit, 200, 220, ['method' => 'digital']);
         $cards = $this->dashboardCards();
         $this->assertEquals(0, $cards['sales']['value']);
-        $this->assertEquals(['cash' => 0, 'digital' => 200], $cards['credit']['receivedToday']);
+        $this->assertEquals(['cash' => 0, 'digital' => 200], $this->receivedToday($cards['credit']));
         $this->assertEquals(20, $cards['credit']['unpaid']['amounts'][0]['amount']);
         $this->assertEqualsWithDelta(740 / 1100 * 100, $cards['cashPaymentPercentage'], 0.0001);
 
         // Two items come back: the bill is 256, the customer paid 300, the shop gives 44 back.
         $this->edit($credit, 8, ['rest' => 'cash'])->assertSessionHasNoErrors();
         $cards = $this->dashboardCards();
-        $this->assertEquals(['cash' => -44, 'digital' => 200], $cards['credit']['receivedToday']);
+        $this->assertEquals(['cash' => -44, 'digital' => 200], $this->receivedToday($cards['credit']));
         $this->assertSame(0, $cards['credit']['unpaid']['count']);
 
         // The payments of an earlier day are not in "Received today", and after 7 days not in the cash share.
         $this->travelTo('2026-06-22 10:00:00');
-        $this->assertEquals(['cash' => 0, 'digital' => 0], $this->dashboardCards()['credit']['receivedToday']);
+        $this->assertEquals(['cash' => 0, 'digital' => 0], $this->receivedToday());
         $this->travelTo('2026-06-28 10:00:00');
         $this->pay($this->sell(0), 80, 320)->assertSessionHasNoErrors();
         $this->assertEquals(100, $this->dashboardCards()['cashPaymentPercentage']);
@@ -649,15 +657,30 @@ class UnpaidBillsTest extends TestCase
         $this->assertSame([], $this->unpaid()[0]);
     }
 
-    public function test_the_debts_of_two_currencies_are_not_added(): void
+    public function test_the_money_of_two_currencies_is_not_added(): void
     {
-        $this->sell(100);
+        $dollars = $this->sell(100);
+        $this->travelTo('2026-06-20 10:00:00');
         $this->owner->business->update(['currency' => '€']);
-        $this->sell(300);
+        $euros = $this->sell(300);
+        $this->sell(null, 5); // 160 digital
 
-        $amounts = collect($this->unpaid()[1]['amounts'])->pluck('amount', 'currency')->all();
+        $unpaid = $this->unpaid()[1];
+        $this->assertEquals([['currency' => '$', 'amount' => 220], ['currency' => '€', 'amount' => 20]], $unpaid['amounts']);
+        $this->assertSame([2, '2026-06-17T10:00:00.000000Z'], [$unpaid['count'], $unpaid['oldest']]);
 
-        $this->assertEquals(['$' => 220.0, '€' => 20.0], $amounts);
+        // An old debt is paid in its own currency.
+        $this->pay($dollars, 40, 220)->assertSessionHasNoErrors();
+        $this->pay($euros, 5, 20, ['method' => 'digital'])->assertSessionHasNoErrors();
+        $this->assertEquals([
+            ['currency' => '$', 'cash' => 40, 'digital' => 0],
+            ['currency' => '€', 'cash' => 300, 'digital' => 165],
+        ], $this->dashboardCards()['credit']['receivedToday']);
+
+        // Also after an edit: the bill keeps the currency of the sale.
+        $this->edit($dollars, 11, ['rest' => 'cash'])->assertSessionHasNoErrors();
+        $this->assertSame('$', $dollars->fresh()->currency);
+        $this->assertEquals(['currency' => '$', 'cash' => 252, 'digital' => 0], $this->dashboardCards()['credit']['receivedToday'][0]);
     }
 
     /** The second price changes the total by one cent. */
