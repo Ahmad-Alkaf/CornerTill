@@ -224,6 +224,12 @@ class Bill extends Model
         return true;
     }
 
+    /** The bills with a name. MySQL does not select this index itself, and then it calculates the debt of each bill of the shop. */
+    public function scopeNamed($query)
+    {
+        $query->forceIndex('bills_customer_index')->whereNotNull('bills.customerKey');
+    }
+
     /**
      * The bills of the customers with this text in the name.
      *
@@ -232,8 +238,10 @@ class Bill extends Model
     public function scopeOfCustomer($query, string $name, bool $exact = false)
     {
         $key = CustomerName::key($name);
-        $query->whereNotNull('bills.customerKey'); // reads only a small part of the index
-        $exact || $key === '' ? $query->where('bills.customerKey', $key) : $query->whereRaw('INSTR(bills.customerKey, ?) > 0', [$key]);
+        if ($exact || $key === '')
+            $query->where('bills.customerKey', $key);
+        else
+            $query->named()->whereRaw('INSTR(bills.customerKey, ?) > 0', [$key]);
     }
 
     /** SQL for what the customer still owes. */

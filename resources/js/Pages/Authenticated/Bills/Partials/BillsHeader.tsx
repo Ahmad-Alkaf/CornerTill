@@ -29,14 +29,23 @@ export default function BillsHeader({ totalResult }: { totalResult: number }) {
       };
       //The text can be the name of a customer. An address goes to logs and to the
       //browser history, so the server makes an address that does not show the text.
-      if (search.trim())
-        router.post(
-          route("bill.search"),
-          { search, exact, ...(unpaid && { unpaid }) },
-          options,
-        );
-      else router.get(route("bill.index"), unpaid ? { unpaid } : {}, options);
-      return () => router.cancel();
+      const showBills = () =>
+        search.trim()
+          ? router.post(
+              route("bill.search"),
+              { search, exact, ...(unpaid && { unpaid }) },
+              options,
+            )
+          : router.get(route("bill.index"), unpaid ? { unpaid } : {}, options);
+      //Not one request for each letter.
+      const timer = setTimeout(
+        showBills,
+        search === prevFilter.search ? 0 : 250,
+      );
+      return () => {
+        clearTimeout(timer);
+        router.cancel();
+      };
     }
   }, [filter]);
 

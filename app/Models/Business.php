@@ -231,7 +231,7 @@ class Business extends Model
      */
     public function debtors(?string $name = null, bool $exact = false, ?string $without = null): array
     {
-        $bills = $this->bills()->unpaid()->whereNotNull('customerKey')
+        $bills = $this->bills()->unpaid()->named()
             ->when($name !== null, fn ($query) => $query->ofCustomer($name, $exact))
             ->when($without !== null, fn ($query) => $query->where('bills.id', '!=', $without))
             ->groupBy('customerKey')->selectRaw('customerKey, MAX(customerName) AS name, MAX(bills.created_at) AS newest');

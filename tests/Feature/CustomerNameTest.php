@@ -244,7 +244,7 @@ class CustomerNameTest extends TestCase
     public function test_a_number_is_found_as_before(): void
     {
         $bill = $this->sell(0, 'Abu Omar');
-        $other = $this->sell(0, substr($bill->id, -4)); // a name that is a part of the number
+        $other = $this->sell(0, '#' . substr($bill->id, -4)); // a name that is a part of the number
         $number = substr($bill->id, -8);
 
         foreach ([$number, "#{$number}", $bill->id] as $search) {
@@ -437,7 +437,8 @@ class CustomerNameTest extends TestCase
         $this->pay($named, 320, 320)->assertSessionHasNoErrors();
         $this->rename($named, self::NAME, 'Abu Omr')->assertSessionHasNoErrors();
         $this->assertSame(self::NAME, $named->readCustomerName());
-        $this->rename($named, null, self::NAME)->assertSessionHasNoErrors();
+        foreach ([1, 2] as $try) // the answer of the first request was lost
+            $this->rename($named, null, self::NAME)->assertSessionHasNoErrors()->assertSessionHas('success', 'The name is removed.');
 
         // Then it is a paid bill without a name: it gets no name again.
         foreach ([$named, $this->sell(320), $this->sell(null)] as $paid) {
