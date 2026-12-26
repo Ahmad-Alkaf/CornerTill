@@ -6,10 +6,13 @@ import ReceivePaymentModal from "./ReceivePaymentModal";
 /** One amount for all unpaid bills of a customer. The server pays the oldest bill first. */
 export default function ReceiveCustomerPaymentModal({
   customer,
+  startAmount,
   isOpen,
   requestClose,
 }: {
   customer: IDebtor;
+  /** The amount that the person typed already in the window of one bill. */
+  startAmount?: number;
   isOpen: boolean;
   requestClose: () => void;
 }) {
@@ -23,8 +26,19 @@ export default function ReceiveCustomerPaymentModal({
         currency: currency ?? undefined,
         url: route("bill.customers.payment.store"),
         data: { customerName: customer.name },
+        owedText: "Customer owes",
+        restText: "The customer still owes",
         paidText: "All bills of this customer are paid after this payment.",
       }}
+      billsText={
+        <>
+          {countText(customer.count)}
+          {customer.count > 1 && (
+            <>. {t("The payment is for the oldest bill first.")}</>
+          )}
+        </>
+      }
+      startAmount={startAmount}
       isOpen={isOpen}
       requestClose={requestClose}
     >
@@ -32,12 +46,6 @@ export default function ReceiveCustomerPaymentModal({
         <bdi className="text-lg font-semibold text-gray-900 [overflow-wrap:anywhere]">
           {customer.name}
         </bdi>
-      </p>
-      <p>
-        {countText(customer.count)}
-        {customer.count > 1 && (
-          <>. {t("The payment is for the oldest bill first.")}</>
-        )}
       </p>
     </ReceivePaymentModal>
   );

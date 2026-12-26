@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IBill } from "@/types";
+import { IBill, IDebtor } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
 import CustomerNameForm from "@/Components/Modals/CustomerNameForm";
 import ReceiveBillPaymentModal from "@/Components/Modals/ReceiveBillPaymentModal";
+import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
 
 /** The payment window of the list: with the name of the customer, which the person can change there. */
 export default function ReceivePayment({
   bill,
   totals,
   onNamed,
+  onPayAll,
   isOpen,
   requestClose,
 }: {
   bill: IBill;
   totals: IBillTotals;
   onNamed: (name: string | null) => void;
+  /** One payment for all bills of the customer, with the amount that the person typed here. */
+  onPayAll: (customer: IDebtor, amount: number | undefined) => void;
   isOpen: boolean;
   requestClose: () => void;
 }) {
@@ -24,6 +28,7 @@ export default function ReceivePayment({
   useEffect(() => setNaming(false), [isOpen]);
   //The name form had the focus.
   const nameButton = useRef<HTMLButtonElement>(null);
+  const customer = bill.customer?.debt;
   const endNaming = () => {
     setNaming(false);
     setTimeout(() => nameButton.current?.focus());
@@ -33,6 +38,20 @@ export default function ReceivePayment({
     <ReceiveBillPaymentModal
       bill={bill}
       totals={totals}
+      totalOfCustomer={customer?.amounts}
+      payAll={
+        //One amount cannot pay bills in two currencies.
+        customer?.amounts.length === 1
+          ? (amount) => (
+              <SecondaryMaterialBtn
+                className="my-1 min-h-[44px]"
+                onClick={() => onPayAll(customer, amount)}
+              >
+                Receive payment for all bills
+              </SecondaryMaterialBtn>
+            )
+          : undefined
+      }
       nameForm={
         isNaming && (
           <CustomerNameForm

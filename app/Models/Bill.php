@@ -194,7 +194,7 @@ class Bill extends Model
     /** The columns of the name are invisible (see the migration): a query without this does not read them. */
     public function scopeWithCustomerName($query)
     {
-        $query->select('bills.*')->addSelect('bills.customerName');
+        $query->select('bills.*')->addSelect('bills.customerName', 'bills.customerKey');
     }
 
     /** The name of the customer as it is in the database now. */

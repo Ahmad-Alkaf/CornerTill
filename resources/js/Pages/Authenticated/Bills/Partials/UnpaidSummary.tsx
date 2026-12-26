@@ -1,11 +1,9 @@
-import { ReactNode, useState } from "react";
+import { ReactNode } from "react";
 import { IDebtor, IFilterBill, IUnpaidBills } from "@/types";
 import FromDate from "@/Utilities/FromDate";
 import CurrencyAmounts from "@/Components/CurrencyAmounts";
 import useUnpaidBillsText from "@/Utilities/useUnpaidBillsText";
 import showCustomer from "@/Utilities/showCustomer";
-import { nameKey } from "@/Utilities/customerName";
-import ReceiveCustomerPaymentModal from "@/Components/Modals/ReceiveCustomerPaymentModal";
 import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
 import { useTranslation } from "react-i18next";
 
@@ -19,15 +17,20 @@ export default function UnpaidSummary({
   unpaid,
   customers,
   filter,
+  onReceivePayment,
 }: {
   unpaid: IUnpaidBills;
   /** The customers of the search who owe money. Null: the search is not a name. */
   customers: IDebtor[] | null;
   filter: IFilterBill;
+  onReceivePayment: (customer: IDebtor) => void;
 }) {
   const { t } = useTranslation();
+  //After a search, this is the place of what one person owes, so not the sum of all persons.
   if (customers === null)
-    return <Line debt={unpaid} label={t("Customers owe")} />;
+    return filter.search ? null : (
+      <Line debt={unpaid} label={t("Customers owe")} />
+    );
   //A part of a name that no customer with a debt has: the list says enough.
   if (customers.length === 0 && !filter.exact) return null;
   if (customers.length === 0)
@@ -36,11 +39,24 @@ export default function UnpaidSummary({
         {t("No unpaid bills for this customer.")}
       </p>
     );
-  //The key: the payment window of one customer must not open again for the next one, with
-  //the amount and the request ID of a payment that had no answer.
   if (customers.length === 1)
     return (
-      <OneCustomer key={nameKey(customers[0].name)} customer={customers[0]} />
+      <Line
+        debt={customers[0]}
+        name={customers[0].name}
+        label={t("Customer owes")}
+        button={
+          //One amount cannot pay bills in two currencies.
+          customers[0].amounts.length === 1 && (
+            <SecondaryMaterialBtn
+              className="min-h-[44px] whitespace-nowrap"
+              onClick={() => onReceivePayment(customers[0])}
+            >
+              Receive payment
+            </SecondaryMaterialBtn>
+          )
+        }
+      />
     );
 
   const more = customers.length - SHOWN_CUSTOMERS;
@@ -76,36 +92,6 @@ export default function UnpaidSummary({
         )}
       </ul>
     </div>
-  );
-}
-
-function OneCustomer({ customer }: { customer: IDebtor }) {
-  const { t } = useTranslation();
-  const [isOpen, setOpen] = useState(false);
-  return (
-    <>
-      <Line
-        debt={customer}
-        name={customer.name}
-        label={t("Customer owes")}
-        button={
-          //One amount cannot pay bills in two currencies.
-          customer.amounts.length === 1 && (
-            <SecondaryMaterialBtn
-              className="min-h-[44px] whitespace-nowrap"
-              onClick={() => setOpen(true)}
-            >
-              Receive payment
-            </SecondaryMaterialBtn>
-          )
-        }
-      />
-      <ReceiveCustomerPaymentModal
-        customer={customer}
-        isOpen={isOpen}
-        requestClose={() => setOpen(false)}
-      />
-    </>
   );
 }
 

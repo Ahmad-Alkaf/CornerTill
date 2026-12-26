@@ -33,9 +33,20 @@ class BillPaymentController extends Controller
         if ($owed === null)
             return self::billIsGone();
 
-        return redirect()->back()->with('success', $owed > 0
-            ? __('Payment saved. The customer still owes :amount.', ['amount' => $this->money($bill, $owed)])
-            : __('Payment saved. The bill is paid.'));
+        return redirect()->back()->with('success', ($owed > 0
+            ? __('Payment saved. Still owed on this bill: :amount.', ['amount' => $this->money($bill, $owed)])
+            : __('Payment saved. The bill is paid.')) . $this->totalOfCustomer($bill, $owed));
+    }
+
+    /** The second sentence of the message, when the customer has more unpaid bills. */
+    private function totalOfCustomer(Bill $bill, int $owed): string
+    {
+        $name = $bill->readCustomerName();
+        $debt = $name === null ? null : ($bill->business->debtors($name, exact: true)[0] ?? null);
+        if (!$debt || $debt['count'] === ($owed > 0 ? 1 : 0))
+            return '';
+        $amounts = array_map(fn (array $amount) => Money::format(Money::cents($amount['amount']), $amount['currency'] ?? $bill->business->currency), $debt['amounts']);
+        return ' ' . __('This customer owes :amount in total.', ['amount' => implode(' + ', $amounts)]);
     }
 
     /** All of $save is saved, or nothing. */
@@ -59,6 +70,15 @@ class BillPaymentController extends Controller
             // The page makes a new ID for the next payment.
             'id' => 'used',
         ]);
+    }
+
+    /**
+     * Nothing was saved. The window stays open with this message and with the debt of now, also
+     * when the bill or the customer is not in the list of the page any more.
+     */
+    private static function refusal(string $message, int $owed): ValidationException
+    {
+        return ValidationException::withMessages(['amount' => $message, 'debt' => (string) ($owed / 100)]);
     }
 
     /** The digits of $id, the ID of a request for all bills of a customer, that count its payments. */
@@ -111,12 +131,14 @@ class BillPaymentController extends Controller
             ]);
         }
         if ($owed === 0)
-            throw ValidationException::withMessages(['amount' => __('This customer owes nothing now. Nothing was saved.')]);
+            throw self::refusal(__('Nothing was saved. This customer has no unpaid bills now: the bills were paid, or they have another name.'), 0);
         // The page offers one payment only for bills in one currency.
-        if ($owed !== Money::cents($payment['owed']) || $bills->pluck('currency')->unique()->count() > 1)
-            throw ValidationException::withMessages(['amount' => __('The bills of this customer changed in another window. The customer owes :amount now. Save again only if this is new money.', ['amount' => Money::format($owed, $currency)])]);
+        if ($bills->pluck('currency')->unique()->count() > 1)
+            throw ValidationException::withMessages(['amount' => __('Nothing was saved. This customer has unpaid bills in two currencies now. Receive the payment on each bill.')]);
+        if ($owed !== Money::cents($payment['owed']))
+            throw self::refusal(__('The bills of this customer changed in another window. The customer owes :amount now. Save again only if this is new money.', ['amount' => Money::format($owed, $currency)]), $owed);
         if ($amount > $owed)
-            throw ValidationException::withMessages(['amount' => __('The customer owes only :amount.', ['amount' => Money::format($owed, $currency)])]);
+            throw self::refusal(__('The customer owes only :amount.', ['amount' => Money::format($owed, $currency)]), $owed);
 
         $left = $amount;
         foreach ($bills->values() as $number => $bill) {
@@ -150,11 +172,11 @@ class BillPaymentController extends Controller
             ]);
         }
         if ($owed === 0)
-            throw ValidationException::withMessages(['amount' => __('This bill is paid already. Nothing was saved.')]);
+            throw self::refusal(__('This bill is paid already. Nothing was saved.'), 0);
         if ($owed !== Money::cents($payment['owed']))
-            throw ValidationException::withMessages(['amount' => __('This bill changed in another window. The customer owes :amount now. Save again only if this is new money.', ['amount' => $this->money($bill, $owed)])]);
+            throw self::refusal(__('This bill changed in another window. :amount is owed on it now. Save again only if this is new money.', ['amount' => $this->money($bill, $owed)]), $owed);
         if ($amount > $owed)
-            throw ValidationException::withMessages(['amount' => __('The customer owes only :amount.', ['amount' => $this->money($bill, $owed)])]);
+            throw self::refusal(__('Only :amount is owed on this bill.', ['amount' => $this->money($bill, $owed)]), $owed);
 
         $new = $bill->payments()->make(['amount' => $payment['amount'], 'method' => $payment['method']]);
         $new->id = $payment['id'];

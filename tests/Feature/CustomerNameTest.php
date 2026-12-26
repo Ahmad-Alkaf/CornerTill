@@ -113,6 +113,8 @@ class CustomerNameTest extends TestCase
         return $this->from(route('bill.index'))->patch(route('bill.update', $bill), ['customerName' => $name, 'shownName' => $shown]);
     }
 
+    private const NO_BILLS = 'Nothing was saved. This customer has no unpaid bills now: the bills were paid, or they have another name.';
+
     private function props(TestResponse $response): array
     {
         return json_decode(json_encode($response->assertOk()->viewData('page')['props']), true);
@@ -366,6 +368,26 @@ class CustomerNameTest extends TestCase
         $this->sell(300, 'Sara');
 
         $this->assertEquals([['currency' => '$', 'amount' => 320], ['currency' => '€', 'amount' => 20]], $this->find('sara')['customers'][0]['amounts']);
+    }
+
+    /** The window of one bill shows what the customer owes in total, and the name form the number of the bills. */
+    public function test_each_bill_of_the_list_has_the_debt_of_its_customer(): void
+    {
+        $first = $this->sell(100, 'Sara'); // 220
+        $this->sell(0, 'sara'); // 320
+        $this->pay($this->sell(0, 'Sara'), 320, 320);
+        $this->sell(0, 'Omar');
+        $this->sell(0);
+        $this->pay($this->sell(0, '12'), 320, 320); // a key that is a number
+        $this->sell(0, 'Sara')->forceFill(['business_id' => $this->shop()->business_id])->save(); // a customer of another shop
+
+        $bills = collect($this->props($this->get(route('bill.index')))['bills']['data']);
+        $sara = $bills->firstWhere('id', $first->id)['customer'];
+        $this->assertEquals([3, 2, [['currency' => '$', 'amount' => 540]]], [$sara['bills'], $sara['debt']['count'], $sara['debt']['amounts']]);
+        $omar = $bills->firstWhere('customerName', 'Omar')['customer'];
+        $this->assertEquals([1, 320], [$omar['bills'], $omar['debt']['amounts'][0]['amount']]);
+        $this->assertEquals(['debt' => null, 'bills' => 1], $bills->firstWhere('customerName', '12')['customer']);
+        $this->assertSame([null], $bills->whereNull('customerName')->pluck('customer')->all());
     }
 
     public function test_the_checkout_offers_the_customers_who_owe_money(): void
@@ -623,6 +645,69 @@ class CustomerNameTest extends TestCase
         return [$old, $this->sell(0, 'Sara'), $new, $this->sell(0, 'Sara Ali')];
     }
 
+    /** The money for one bill: the shop must know that the customer owes more. */
+    public function test_the_message_of_a_payment_for_one_bill_has_the_total_of_the_customer(): void
+    {
+        [$old, $second, $new] = $this->debtsOfSara(); // 220, 320, 20
+        $still = fn (Bill $bill, float $amount, float $owed, string $message) => $this->pay($bill, $amount, $owed)
+            ->assertSessionHas('success', str_replace('$', "$\u{202F}", $message));
+        $still($old, 20, 220, 'Payment saved. Still owed on this bill: $200. This customer owes $540 in total.');
+        $still($old, 200, 200, 'Payment saved. The bill is paid. This customer owes $340 in total.');
+        $still($second, 320, 320, 'Payment saved. The bill is paid. This customer owes $20 in total.');
+        $still($new, 5, 20, 'Payment saved. Still owed on this bill: $15.');
+        $still($new, 15, 15, 'Payment saved. The bill is paid.');
+        $still($this->sell(0), 20, 320, 'Payment saved. Still owed on this bill: $300.');
+
+        $this->sell(300, 'Sara');
+        $this->owner->business->update(['currency' => '€']);
+        $this->actingAs($this->owner->fresh());
+        $this->pay($this->sell(300, 'Sara'), 5, 20)->assertSessionHas('success', "Payment saved. Still owed on this bill: €\u{202F}15. This customer owes $\u{202F}20 + €\u{202F}15 in total.");
+    }
+
+    /** The staff can read it before they give change back. The page never has the name. */
+    public function test_the_receipt_page_shows_the_total_of_the_customer_only_to_the_staff(): void
+    {
+        [$old, , , $ali] = $this->debtsOfSara();
+        $debt = fn (Bill $bill) => $this->props($this->get(route('bill.show', $bill)))['debt'];
+        foreach ([$this->owner, $this->cashier] as $user) {
+            $this->signInAs($user);
+            $this->assertEquals([['currency' => '$', 'amount' => 560]], $debt($old)['amounts']);
+            $this->assertSame(['amounts', 'url'], array_keys($debt($old)));
+            $this->assertStringNotContainsStringIgnoringCase('sara', json_encode($debt($old)) . base64_decode(urldecode(Str::after($debt($old)['url'], 'q='))));
+            // Only this bill, or a bill without a name.
+            $this->assertNull($debt($ali));
+        }
+        $list = $this->props($this->get($debt($old)['url']));
+        $this->assertSame([3, 'sara', true, '1'], [$list['bills']['total'], strtolower($list['customers'][0]['name']), $list['filter']['exact'], $list['filter']['unpaid']]);
+        $this->assertNull($debt($this->sell(0)));
+
+        $this->signInAs($this->shop());
+        $this->assertNull($debt($old));
+        auth()->logout();
+        $this->flushSession();
+        $this->assertNull($debt($old));
+    }
+
+    /** The window stays open with the message, so it needs the debt of now: the list does not have this customer any more. */
+    public function test_a_refused_payment_has_the_debt_of_now(): void
+    {
+        $bill = $this->sell(0, 'Sara');
+        $this->pay($bill, 100, 320);
+        foreach ([[10, 320, '220', 'changed in another window'], [230, 220, '220', 'only']] as [$amount, $owed, $debt, $message])
+            foreach ([$this->pay($bill, $amount, $owed), $this->payAll('Sara', $amount, $owed)] as $response) {
+                $response->assertSessionHasErrors(['debt' => $debt]);
+                $this->assertStringContainsStringIgnoringCase($message, session('errors')->first('amount'));
+            }
+        // The bill has another name now.
+        $this->rename($bill, 'Omar', 'Sara');
+        $this->payAll('Sara', 220, 220)->assertSessionMissing('success')->assertSessionHasErrors(['amount' => self::NO_BILLS, 'debt' => '0']);
+        // It was paid in another window.
+        $this->pay($bill, 220, 220);
+        $this->payAll('Omar', 220, 220)->assertSessionMissing('success')->assertSessionHasErrors(['amount' => self::NO_BILLS, 'debt' => '0']);
+        $this->pay($bill, 220, 220)->assertSessionHasErrors(['amount' => 'This bill is paid already. Nothing was saved.', 'debt' => '0']);
+        $this->assertEquals(320, BillPayment::sum('amount'));
+    }
+
     public function test_one_payment_for_all_bills_pays_the_oldest_bill_first(): void
     {
         $bills = $this->debtsOfSara();
@@ -670,7 +755,7 @@ class CustomerNameTest extends TestCase
         // All is paid, and the answer of this request is lost too.
         foreach ([1, 2] as $try)
             $this->payAll('Sara', 330, 330, ['id' => '01jxs100000000000000000000'])->assertSessionHas('success', 'Payment saved. All bills of this customer are paid.');
-        $this->payAll('Sara', 330, 330)->assertSessionHasErrors(['amount' => 'This customer owes nothing now. Nothing was saved.']);
+        $this->payAll('Sara', 330, 330)->assertSessionHasErrors(['amount' => self::NO_BILLS]);
         $this->assertEquals(560, BillPayment::sum('amount'));
     }
 
@@ -747,7 +832,7 @@ class CustomerNameTest extends TestCase
     public function test_a_payment_for_all_bills_stays_in_its_shop_and_in_one_currency(): void
     {
         $bills = $this->debtsOfSara();
-        $this->signInAs($this->shop())->payAll('Sara', 560, 560)->assertSessionHasErrors(['amount' => 'This customer owes nothing now. Nothing was saved.']);
+        $this->signInAs($this->shop())->payAll('Sara', 560, 560)->assertSessionHasErrors(['amount' => self::NO_BILLS]);
         auth()->logout();
         $this->flushSession();
         $this->payAll('Sara', 560, 560)->assertRedirect(route('login'));
@@ -755,7 +840,7 @@ class CustomerNameTest extends TestCase
         $this->signInAs($this->owner)->owner->business->update(['currency' => '€']);
         $this->actingAs($this->owner->fresh());
         $bills[] = $this->sell(300, 'Sara');
-        $this->payAll('Sara', 580, 580)->assertSessionHasErrors('amount');
+        $this->payAll('Sara', 580, 580)->assertSessionHasErrors(['amount' => 'Nothing was saved. This customer has unpaid bills in two currencies now. Receive the payment on each bill.']);
         $this->assertEquals([220, 320, 20, 320, 20], $this->owed(...$bills));
     }
 

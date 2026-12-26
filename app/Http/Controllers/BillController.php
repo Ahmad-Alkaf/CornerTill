@@ -54,7 +54,9 @@ class BillController extends Controller
             return redirect($bills->url($bills->lastPage()));
         }
 
-        $bills->getCollection()->makeVisible('customerName');
+        $customers = $business->customersOf($bills->getCollection());
+        foreach ($bills as $bill)
+            $bill->setAttribute('customer', $customers[$bill->customerKey ?? ''] ?? null)->makeVisible('customerName');
         return Inertia::render('Authenticated/Bills/index', [
             'bills' => $bills,
             'filter' => $filter,
@@ -75,11 +77,17 @@ class BillController extends Controller
         $search = $request->validate(['search' => 'nullable|string'])['search'] ?? null;
         return to_route('bill.index', array_filter([
             'unpaid' => $request->boolean('unpaid') ? 1 : null,
-            'q' => $search === null ? null : Crypt::encryptString(json_encode([
-                'search' => Str::substr($search, 0, 2 * CustomerName::MAX),
-                'exact' => $request->boolean('exact'),
-                'business' => $request->user()->business_id,
-            ])),
+            'q' => $search === null ? null : self::encrypted($search, $request->boolean('exact'), $request->user()->business_id),
+        ]));
+    }
+
+    /** The search text for an address. listFilter() reads it. */
+    private static function encrypted(string $search, bool $exact, string $businessId): string
+    {
+        return Crypt::encryptString(json_encode([
+            'search' => Str::substr($search, 0, 2 * CustomerName::MAX),
+            'exact' => $exact,
+            'business' => $businessId,
         ]));
     }
 
@@ -121,15 +129,34 @@ class BillController extends Controller
             }
         ]);
 
+        $canReceive = Gate::allows('receivePayment', $bill);
         // A receipt (QR code link) is not a page for search engines.
         return Inertia::render('Authenticated/Bill/index', [
             'bill' => $this->receipt($bill),
             // The buttons of the shop.
             'can' => [
-                'receivePayment' => Gate::allows('receivePayment', $bill),
+                'receivePayment' => $canReceive,
                 'removePayment' => Gate::allows('update', $bill),
             ],
+            'debt' => $canReceive ? $this->debtOfCustomer($bill) : null,
         ])->withViewData(['meta' => ['robots' => 'noindex']]);
+    }
+
+    /**
+     * For the staff on the receipt page: what the customer owes when there are more unpaid bills
+     * than this one. Not the name, because the shop shows this page to the customer. The address
+     * of the list has the name encrypted.
+     */
+    private function debtOfCustomer(Bill $bill): ?array
+    {
+        $name = $bill->readCustomerName();
+        $debt = $name === null ? null : ($bill->business->debtors($name, exact: true)[0] ?? null);
+        if (!$debt || $debt['count'] < 2)
+            return null;
+        return [
+            'amounts' => $debt['amounts'],
+            'url' => route('bill.index', ['unpaid' => 1, 'q' => self::encrypted($name, true, $bill->business_id)]),
+        ];
     }
 
     /**

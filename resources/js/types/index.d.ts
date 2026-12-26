@@ -110,6 +110,13 @@ export interface IBill extends ICreateBill, BasicModel {
   payments?: IBillPayment[];
   /** The name that the shop wrote when the customer did not pay all of the bill. */
   customerName: string | null;
+  /** The list of the bills only: all bills with this name. Null: no name. */
+  customer?: {
+    /** Null: no unpaid bill. */
+    debt: IDebtor | null;
+    /** The number of all bills, also the paid ones. */
+    bills: number;
+  } | null;
 }
 
 export type IPaymentMethod = "cash" | "digital";

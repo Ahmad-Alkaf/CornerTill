@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Closure;
 use App\Models\User;
 use App\Support\Currency;
 use Illuminate\Support\Carbon;
@@ -231,15 +232,42 @@ class Business extends Model
      */
     public function debtors(?string $name = null, bool $exact = false, ?string $without = null): array
     {
-        $bills = $this->bills()->unpaid()->named()
+        return $this->debtRowsByCustomer(fn ($query) => $query
             ->when($name !== null, fn ($query) => $query->ofCustomer($name, $exact))
-            ->when($without !== null, fn ($query) => $query->where('bills.id', '!=', $without))
-            ->groupBy('customerKey')->selectRaw('customerKey, MAX(customerName) AS name, MAX(bills.created_at) AS newest');
-
-        return self::debtRows($bills)->groupBy('customerKey')
+            ->when($without !== null, fn ($query) => $query->where('bills.id', '!=', $without)))
             ->sortByDesc(fn (Collection $rows) => $rows->max('newest'))->take(self::MAX_DEBTORS)
-            ->map(fn (Collection $rows) => ['name' => $rows->first()->name, ...self::debt($rows)])
-            ->values()->all();
+            ->map(self::debtor(...))->values()->all();
+    }
+
+    /**
+     * The customers of these bills: the debt (null: no unpaid bill), and the number of all bills
+     * with the name, also the paid ones.
+     *
+     * @param Collection<int, Bill> $bills with the key of the customer (Bill::scopeWithCustomerName)
+     * @return Collection<string, array{debt: ?array, bills: int}> by the key
+     */
+    public function customersOf(Collection $bills): Collection
+    {
+        $keys = $bills->pluck('customerKey')->whereNotNull()->unique();
+        if ($keys->isEmpty())
+            return collect();
+        $debts = $this->debtRowsByCustomer(fn ($query) => $query->whereIn('bills.customerKey', $keys));
+        return $this->bills()->whereIn('bills.customerKey', $keys)->toBase()
+            ->groupBy('customerKey')->selectRaw('customerKey, COUNT(*) AS bills')->pluck('bills', 'customerKey')
+            ->map(fn ($count, $key) => ['debt' => isset($debts[$key]) ? self::debtor($debts[$key]) : null, 'bills' => (int) $count]);
+    }
+
+    /** @return Collection<string, Collection> the rows of debtRows() by the key of the customer */
+    private function debtRowsByCustomer(Closure $filter): Collection
+    {
+        return self::debtRows($this->bills()->unpaid()->named()->tap($filter)
+            ->groupBy('customerKey')->selectRaw('customerKey, MAX(customerName) AS name, MAX(bills.created_at) AS newest'))
+            ->groupBy('customerKey');
+    }
+
+    private static function debtor(Collection $rows): array
+    {
+        return ['name' => $rows->first()->name, ...self::debt($rows)];
     }
 
     /** The debt of the bills, with one row for each currency (and for each group of the query). */

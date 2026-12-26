@@ -20,6 +20,8 @@ import { FaCircleCheck } from "react-icons/fa6";
 import billTotals from "@/Utilities/billTotals";
 import UnpaidSummary from "./Partials/UnpaidSummary";
 import ReceivePayment from "./Partials/ReceivePayment";
+import ReceiveCustomerPaymentModal from "@/Components/Modals/ReceiveCustomerPaymentModal";
+import { nameKey } from "@/Utilities/customerName";
 import showCustomer from "@/Utilities/showCustomer";
 
 export default function Bills({
@@ -36,10 +38,28 @@ export default function Bills({
   customers: IDebtor[] | null;
 }>) {
   const bills: IBill[] = paginateBills.data;
-  const [payment, setPayment] = useState<{ bill: IBill; open: boolean }>();
-  //The bill as it is now: another person can have received money.
+  /** The payment window belongs to one bill, or to one customer. It stays the same when the
+   * list below it changes, also when the bill or the customer is not in the list any more. */
+  const [payment, setPayment] = useState<
+    { open: boolean } & (
+      | { bill: IBill }
+      | { customer: IDebtor; amount?: number }
+    )
+  >();
+  const close = () => setPayment((p) => p && { ...p, open: false });
+  //The bill and the customer as they are now: another person can have received money.
   const paidBill =
-    bills.find((b) => b.id === payment?.bill.id) ?? payment?.bill;
+    payment && "bill" in payment
+      ? bills.find((b) => b.id === payment.bill.id) ?? payment.bill
+      : undefined;
+  const customerKey =
+    payment && "customer" in payment ? nameKey(payment.customer.name) : "";
+  const customer =
+    payment && "customer" in payment
+      ? [...(customers ?? []), ...bills.map((b) => b.customer?.debt)].find(
+          (c) => c && nameKey(c.name) === customerKey,
+        ) ?? payment.customer
+      : undefined;
 
   const { t } = useTranslation();
   return (
@@ -48,6 +68,17 @@ export default function Bills({
       header={<BillsHeader totalResult={paginateBills.total} />}
     >
       <Head title={t("Bills")} />
+      {payment && customer && "customer" in payment && (
+        <ReceiveCustomerPaymentModal
+          //A new window for each customer: a payment that had no answer stays only for the
+          //same customer, with its amount and its ID.
+          key={customerKey}
+          customer={customer}
+          startAmount={payment.amount}
+          isOpen={payment.open}
+          requestClose={close}
+        />
+      )}
       {payment && paidBill && (
         <ReceivePayment
           key={paidBill.id}
@@ -55,16 +86,29 @@ export default function Bills({
           totals={billTotals(paidBill, auth.business.taxPercent)}
           //With another name, the bill can leave the list of this search.
           onNamed={(customerName) =>
-            setPayment({ ...payment, bill: { ...paidBill, customerName } })
+            setPayment({
+              ...payment,
+              bill: { ...paidBill, customerName, customer: null },
+            })
+          }
+          onPayAll={(customer, amount) =>
+            setPayment({ customer, amount, open: true })
           }
           isOpen={payment.open}
-          requestClose={() => setPayment({ ...payment, open: false })}
+          requestClose={close}
         />
       )}
       <div className="flex min-h-[75vh] flex-col justify-between">
         {/* The menu of a row is not cut off here: it is `fixed` (Dropdown.Content, inScroller). */}
         <div className="mx-auto w-full overflow-x-auto overflow-y-hidden pb-6 pt-6 md:w-11/12 ">
-          <UnpaidSummary unpaid={unpaid} customers={customers} filter={filter} />
+          <UnpaidSummary
+            unpaid={unpaid}
+            customers={customers}
+            filter={filter}
+            onReceivePayment={(customer) =>
+              setPayment({ customer, open: true })
+            }
+          />
           <Card
             className="w-full min-w-fit rounded-md"
             placeholder={undefined}
