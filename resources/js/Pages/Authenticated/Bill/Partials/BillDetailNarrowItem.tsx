@@ -1,10 +1,6 @@
 import Num from "@/Utilities/Num";
-import {
-  saleLineAmounts,
-  saleProductName,
-  saleUnitPrice,
-} from "@/Utilities/saleValues";
-import { IBillDetail } from "@/types";
+import { saleLineAmounts } from "@/Utilities/saleValues";
+import { IReceiptLine } from "@/types";
 import { useTranslation } from "react-i18next";
 
 //The line can break before an amount, but not in it.
@@ -19,7 +15,7 @@ export default function BillDetailNarrowItem({
   transaction,
   amounts,
 }: {
-  transaction: IBillDetail;
+  transaction: IReceiptLine;
   /** The amounts of this line (see saleLineAmounts); null: the line has no price. */
   amounts: ReturnType<typeof saleLineAmounts>[number];
 }) {
@@ -33,7 +29,7 @@ export default function BillDetailNarrowItem({
   return (
     <li className="break-inside-avoid border-b py-1">
       <p className="[overflow-wrap:anywhere]">
-        <bdi>{saleProductName(transaction)}</bdi>
+        <bdi>{transaction.productName}</bdi>
       </p>
       <p className="flex flex-wrap gap-x-2">
         <span>
@@ -42,7 +38,7 @@ export default function BillDetailNarrowItem({
           <Num
             className={amountClass}
             defaultNoAmount
-            amount={saleUnitPrice(transaction)}
+            amount={transaction.price}
           />
         </span>
         {value("Sub-total", amounts && amounts.subTotal, "ms-auto text-end")}

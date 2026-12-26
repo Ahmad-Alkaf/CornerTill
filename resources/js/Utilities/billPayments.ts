@@ -1,4 +1,4 @@
-import type { IBill, IBillPayment, IUser } from "@/types";
+import type { IBillPayment } from "@/types";
 
 /*
  * What a customer paid and still owes. All sums are in cents, as on the server
@@ -51,16 +51,6 @@ export function paymentDifference(
     inCents(cashReceived),
   );
   return (paid - inCents(total)) / 100;
-}
-
-/** Who can edit and delete a bill (App\Policies\BillPolicy). */
-export function canEditBill(bill: IBill, user: IUser): boolean {
-  return (
-    user.business_id === bill.business_id &&
-    (bill.createdBy_id === user.id ||
-      user.role === "Owner" ||
-      user.role === "Maintainer")
-  );
 }
 
 /** Not a payment before money was given back: that amount was calculated with it. */

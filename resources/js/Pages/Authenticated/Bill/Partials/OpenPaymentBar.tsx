@@ -1,6 +1,6 @@
 import PrimaryMaterialBtn from "@/Components/Buttons/Material/PrimaryMaterialBtn";
 import ReceivePaymentModal from "@/Components/Modals/ReceivePaymentModal";
-import { IBill } from "@/types";
+import { IReceipt } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
 import Num from "@/Utilities/Num";
 import { useState } from "react";
@@ -12,7 +12,7 @@ export default function OpenPaymentBar({
   totals,
   currency,
 }: {
-  bill: IBill;
+  bill: IReceipt;
   totals: IBillTotals;
   currency: string;
 }) {

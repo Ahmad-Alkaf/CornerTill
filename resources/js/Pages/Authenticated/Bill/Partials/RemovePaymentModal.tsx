@@ -1,5 +1,5 @@
 import AlertModal from "@/Components/Modals/AlertModal";
-import { IBill, IBillPayment } from "@/types";
+import { IBillPayment, IReceipt } from "@/types";
 import Num from "@/Utilities/Num";
 import { router } from "@inertiajs/react";
 import { useState } from "react";
@@ -13,7 +13,7 @@ export default function RemovePaymentModal({
   isOpen,
   requestClose,
 }: {
-  bill: IBill;
+  bill: IReceipt;
   payment: IBillPayment;
   currency: string;
   isOpen: boolean;

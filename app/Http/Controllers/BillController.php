@@ -62,8 +62,39 @@ class BillController extends Controller
 
         // A receipt (QR code link) is not a page for search engines.
         return Inertia::render('Authenticated/Bill/index', [
-            'bill' => $bill,
+            'bill' => $this->receipt($bill),
+            // The buttons of the shop.
+            'can' => [
+                'receivePayment' => Gate::allows('receivePayment', $bill),
+                'removePayment' => Gate::allows('update', $bill),
+            ],
         ])->withViewData(['meta' => ['robots' => 'noindex']]);
+    }
+
+    /**
+     * What the receipt page shows, and nothing more: each person with the link can read
+     * the page data. So no account, no contact data of the business, and not the stock or
+     * the current price of a product.
+     */
+    private function receipt(Bill $bill): array
+    {
+        $business = $bill->business;
+        return [
+            ...$bill->only('id', 'created_at', 'cashReceived'),
+            // The values of the sale. A bill that is not filled yet (see SaleValues) uses the current values.
+            'taxPercent' => $bill->taxPercent ?? $business->taxPercent,
+            'currency' => $bill->currency ?? $business->currency,
+            'total' => $bill->saleTotal(),
+            'cashier' => $bill->createdBy?->name,
+            'business' => $business->only('name', 'logo', 'address', 'taxIdentificationNumber'),
+            'bill_details' => $bill->bill_details->map(fn ($line) => [
+                ...$line->only('id', 'quantity'),
+                'price' => $line->productName === null ? $line->product->price : $line->price,
+                'productName' => $line->productName ?? $line->product->name,
+                'img' => $line->product->img,
+            ]),
+            'payments' => $bill->payments->map->only('id', 'amount', 'method', 'created_at'),
+        ];
     }
 
     /**Bill edit will be displayed in Checkout Page */

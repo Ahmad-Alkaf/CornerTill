@@ -1,6 +1,6 @@
-import { IBill, IBillPayment, IUser } from "@/types";
+import { IBillPayment, IReceipt } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
-import { canEditBill, canRemovePayment } from "@/Utilities/billPayments";
+import { canRemovePayment } from "@/Utilities/billPayments";
 import KeyValue from "@/Utilities/KeyValue";
 import Num from "@/Utilities/Num";
 import { useState } from "react";
@@ -12,13 +12,13 @@ export default function PaymentInfo({
   bill,
   totals,
   currency,
-  user,
+  canRemove,
   amountClass,
 }: {
-  bill: IBill;
+  bill: IReceipt;
   totals: IBillTotals;
   currency: string;
-  user: IUser | null;
+  canRemove: boolean;
   amountClass: string;
 }) {
   const { t } = useTranslation();
@@ -26,7 +26,7 @@ export default function PaymentInfo({
     payment: IBillPayment;
     open: boolean;
   }>();
-  const payments = bill.payments ?? [];
+  const { payments } = bill;
   const money = (amount: number) => (
     <Num amount={amount} currency={currency} showCurrency />
   );
@@ -88,17 +88,15 @@ export default function PaymentInfo({
                 }
               >
                 {money(payment.amount)}
-                {user &&
-                  canEditBill(bill, user) &&
-                  canRemovePayment(payment, payments) && (
-                    <button
-                      type="button"
-                      className="-my-2 ms-2 rounded px-2 py-2 text-sm font-semibold text-danger-700 underline hover:text-danger-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 print:hidden"
-                      onClick={() => setRemoved({ payment, open: true })}
-                    >
-                      {t("Remove")}
-                    </button>
-                  )}
+                {canRemove && canRemovePayment(payment, payments) && (
+                  <button
+                    type="button"
+                    className="-my-2 ms-2 rounded px-2 py-2 text-sm font-semibold text-danger-700 underline hover:text-danger-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 print:hidden"
+                    onClick={() => setRemoved({ payment, open: true })}
+                  >
+                    {t("Remove")}
+                  </button>
+                )}
               </PaymentLine>
             ))}
           </ul>

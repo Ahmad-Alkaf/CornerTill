@@ -1,10 +1,10 @@
 import KeyValue from "@/Utilities/KeyValue";
-import { IBill, IUser } from "@/types";
+import { IReceipt } from "@/types";
 import React, { useMemo } from "react";
 import BillDetailsTable from "./BillDetailsTable";
 import ID from "@/Utilities/ID";
 import Num from "@/Utilities/Num";
-import billTotals from "@/Utilities/billTotals";
+import { receiptTotals } from "@/Utilities/billTotals";
 import PaymentInfo from "./PaymentInfo";
 import OpenPaymentBar from "./OpenPaymentBar";
 import QRCode from "react-qr-code";
@@ -19,28 +19,19 @@ const amountClass = "print-narrow:inline-block";
 
 export default function BillInfo({
   bill,
-  user,
+  can,
 }: {
-  bill: IBill;
-  /** Null: the customer, or another person with the link, reads the receipt. */
-  user: IUser | null;
+  bill: IReceipt;
+  can: { receivePayment: boolean; removePayment: boolean };
 }) {
-  if (!bill.business)
-    throw new Error("Business expected to be defined got:" + bill.business);
-
-  //The values of the sale, not the current values of the business.
-  const taxPercent = bill.taxPercent ?? bill.business.taxPercent;
-  const currency = bill.currency ?? bill.business.currency;
-  const totals = useMemo(
-    () => billTotals(bill, taxPercent),
-    [bill, taxPercent],
-  );
+  const { taxPercent, currency } = bill;
+  const totals = useMemo(() => receiptTotals(bill), [bill]);
 
   const { t } = useTranslation();
 
   return (
     <div className="flex min-h-screen flex-col items-center pt-6 print:pt-0 sm:justify-center sm:pt-0">
-      {user?.business_id === bill.business_id && (
+      {can.receivePayment && (
         <OpenPaymentBar bill={bill} totals={totals} currency={currency} />
       )}
       <div className="mt-6 w-full overflow-hidden bg-white px-6 pb-2 pt-4 shadow-md print:mt-4 print:overflow-visible print:px-0 print-narrow:text-sm sm:max-w-md sm:rounded-lg">
@@ -50,7 +41,7 @@ export default function BillInfo({
               {/* فاتورة ضريبية مبسطة */}
               {t("Simplified Invoice")}
             </h1>
-            {bill.business?.logo && (
+            {bill.business.logo && (
               <Logo
                 className="mx-auto mb-3 h-24 w-auto rounded"
                 businessLogo={bill.business.logo}
@@ -94,7 +85,7 @@ export default function BillInfo({
               }
             />
             <KeyValue k="Invoice ID" v={<ID id={bill.id} />} />
-            <KeyValue k="Cashier" v={bill.created_by?.name ?? t("N/A")} />
+            <KeyValue k="Cashier" v={bill.cashier ?? t("N/A")} />
           </section>
 
           <BillDetailsTable bill={bill} />
@@ -145,7 +136,7 @@ export default function BillInfo({
             bill={bill}
             totals={totals}
             currency={currency}
-            user={user}
+            canRemove={can.removePayment}
             amountClass={amountClass}
           />
 

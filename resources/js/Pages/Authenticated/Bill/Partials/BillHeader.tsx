@@ -1,11 +1,11 @@
 import PrimaryMaterialBtn from "@/Components/Buttons/Material/PrimaryMaterialBtn";
 import ID from "@/Utilities/ID";
-import { IBill } from "@/types";
+import { IReceipt } from "@/types";
 import { Link } from "@inertiajs/react";
 import { useTranslation } from "react-i18next";
 import { BsPrinterFill } from "react-icons/bs";
 
-export default function BillHeader({ bill }: { bill: IBill }) {
+export default function BillHeader({ bill }: { bill: IReceipt }) {
   const { t } = useTranslation();
   return (
     <div className="flex justify-between">

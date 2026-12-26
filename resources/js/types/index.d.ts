@@ -107,6 +107,33 @@ export interface IBillPayment {
   created_at: string;
 }
 
+/** The page data of a receipt: only what the receipt shows, because each person with the
+ * link can read it (BillController::receipt()). */
+export interface IReceipt {
+  id: string;
+  created_at: string;
+  cashReceived: number | null;
+  taxPercent: number;
+  currency: string;
+  total: number;
+  /** The name of the account that made the bill. */
+  cashier: string | null;
+  business: Pick<
+    IBusiness,
+    "name" | "logo" | "address" | "taxIdentificationNumber"
+  >;
+  bill_details: IReceiptLine[];
+  payments: IBillPayment[];
+}
+
+export interface IReceiptLine {
+  id: string;
+  quantity: number;
+  price: number | null;
+  productName: string;
+  img: string | null;
+}
+
 /** What all customers still owe, with one amount for each currency. */
 export interface IUnpaidBills {
   count: number;

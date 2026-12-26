@@ -22,7 +22,7 @@ export default function ReceivePaymentModal({
   isOpen,
   requestClose,
 }: {
-  bill: IBill;
+  bill: Pick<IBill, "id" | "currency">;
   totals: IBillTotals;
   isOpen: boolean;
   requestClose: () => void;

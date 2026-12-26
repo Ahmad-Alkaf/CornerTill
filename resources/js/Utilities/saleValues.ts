@@ -12,11 +12,6 @@ export function saleUnitPrice(detail: IBillDetail): number | null {
   return detail.productName === null ? detail.product.price : detail.price;
 }
 
-/** Product name at the time of the sale. */
-export function saleProductName(detail: IBillDetail): string {
-  return detail.productName ?? detail.product.name;
-}
-
 const cents = (n: number) => Number(n.toFixed(2));
 
 /**
