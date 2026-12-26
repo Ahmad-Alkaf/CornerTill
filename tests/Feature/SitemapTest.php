@@ -26,6 +26,7 @@ class SitemapTest extends TestCase
 
         $this->assertSame([
             url('/'),
+            url('/ar'),
             route('privacyPolicy'),
             route('termsAndConditions'),
         ], $urls);

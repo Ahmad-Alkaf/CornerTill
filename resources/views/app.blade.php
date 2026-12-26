@@ -29,12 +29,18 @@
     <meta name="title" content="{{ $title }}">
     <meta name="description" content="{{ $description }}">
     <link rel="canonical" href="{{ $url }}">
+    {{-- The language versions of a page with one URL for each language (the
+         home page: / and /ar). Each version lists all versions, itself too. --}}
+    @foreach ($meta['alternates'] ?? [] as $hreflang => $href)
+        <link rel="alternate" hreflang="{{ $hreflang }}" href="{{ $href }}">
+    @endforeach
     @isset($meta['robots'])
         <meta name="robots" content="{{ $meta['robots'] }}">
     @endisset
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
+    <meta property="og:locale" content="{{ app()->getLocale() === 'ar' ? 'ar_AR' : 'en_US' }}">
     <meta property="og:url" content="{{ $url }}">
     <meta property="og:title" content="{{ $title }}">
     <meta property="og:description" content="{{ $description }}">
