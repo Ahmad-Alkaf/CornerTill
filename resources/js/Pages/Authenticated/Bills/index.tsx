@@ -170,7 +170,7 @@ export default function Bills({
             )}
           </Card>
         </div>
-        <Pagination className="-mt-20" paginateItems={paginateBills} />
+        <Pagination paginateItems={paginateBills} />
         <Footer />
       </div>
     </AuthenticatedLayout>
