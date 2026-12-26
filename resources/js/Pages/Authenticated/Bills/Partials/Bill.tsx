@@ -4,6 +4,7 @@ import FromDate from "@/Utilities/FromDate";
 import Num from "@/Utilities/Num";
 import billTotals from "@/Utilities/billTotals";
 import PaymentStatus from "@/Components/PaymentStatus";
+import BillHint from "@/Components/BillHint";
 import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
 import ID from "@/Utilities/ID";
 import { ID_LENGTH } from "@/Utilities/Constant";
@@ -63,7 +64,10 @@ export default function Product({ bill, onReceivePayment }: PropsProduct) {
           </button>
         </Tooltip>
         {/* On a phone or a small tablet the other columns are outside the screen. */}
-        <span className="mt-2 block lg:hidden">{status}</span>
+        <span className="mt-2 block lg:hidden">
+          {totals.owed > 0 && <BillHint bill={bill} className="mb-2 block" />}
+          {status}
+        </span>
       </TD>
       <TD>
         {bill.createdBy_id === loggedInId ? (
@@ -74,6 +78,9 @@ export default function Product({ bill, onReceivePayment }: PropsProduct) {
       </TD>
       <TD>
         <FromDate date={bill.created_at} />
+        {totals.owed > 0 && (
+          <BillHint bill={bill} className="mt-1 hidden lg:block" />
+        )}
       </TD>
       <TD>
         <Num
