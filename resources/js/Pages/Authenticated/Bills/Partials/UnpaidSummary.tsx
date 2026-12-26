@@ -1,8 +1,11 @@
+import { ReactNode, useState } from "react";
 import { IDebtor, IFilterBill, IUnpaidBills } from "@/types";
 import FromDate from "@/Utilities/FromDate";
 import CurrencyAmounts from "@/Components/CurrencyAmounts";
 import useUnpaidBillsText from "@/Utilities/useUnpaidBillsText";
 import showCustomer from "@/Utilities/showCustomer";
+import ReceiveCustomerPaymentModal from "@/Components/Modals/ReceiveCustomerPaymentModal";
+import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
 import { useTranslation } from "react-i18next";
 
 const SHOWN_CUSTOMERS = 6;
@@ -32,14 +35,7 @@ export default function UnpaidSummary({
         {t("No unpaid bills for this customer.")}
       </p>
     );
-  if (customers.length === 1)
-    return (
-      <Line
-        debt={customers[0]}
-        name={customers[0].name}
-        label={t("Customer owes")}
-      />
-    );
+  if (customers.length === 1) return <OneCustomer customer={customers[0]} />;
 
   const more = customers.length - SHOWN_CUSTOMERS;
   return (
@@ -77,14 +73,46 @@ export default function UnpaidSummary({
   );
 }
 
+function OneCustomer({ customer }: { customer: IDebtor }) {
+  const { t } = useTranslation();
+  const [isOpen, setOpen] = useState(false);
+  return (
+    <>
+      <Line
+        debt={customer}
+        name={customer.name}
+        label={t("Customer owes")}
+        button={
+          //One amount cannot pay bills in two currencies.
+          customer.amounts.length === 1 && (
+            <SecondaryMaterialBtn
+              className="min-h-[44px] whitespace-nowrap"
+              onClick={() => setOpen(true)}
+            >
+              Receive payment
+            </SecondaryMaterialBtn>
+          )
+        }
+      />
+      <ReceiveCustomerPaymentModal
+        customer={customer}
+        isOpen={isOpen}
+        requestClose={() => setOpen(false)}
+      />
+    </>
+  );
+}
+
 function Line({
   debt,
   name,
   label,
+  button,
 }: {
   debt: IUnpaidBills;
   name?: string;
   label: string;
+  button?: ReactNode;
 }) {
   const { t } = useTranslation();
   const countText = useUnpaidBillsText();
@@ -107,6 +135,7 @@ function Line({
       <span>
         {t("Oldest")}: <FromDate date={debt.oldest} />
       </span>
+      {button}
     </div>
   );
 }

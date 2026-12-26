@@ -524,6 +524,114 @@ class CustomerNameTest extends TestCase
         $this->assertStringNotContainsString('Omar', json_encode(session()->all()));
     }
 
+    private function payAll(string $name, float $amount, float $owed, array $more = []): TestResponse
+    {
+        return $this->from(route('bill.index'))->post(route('bill.customers.payment.store'), $more + [
+            'id' => strtolower((string) Str::ulid()), 'customerName' => $name, 'amount' => $amount, 'method' => 'cash', 'owed' => $owed,
+        ]);
+    }
+
+    /** What is owed on each of these bills. */
+    private function owed(Bill ...$bills): array
+    {
+        return array_map(fn (Bill $bill) => $bill->fresh()->owedCents() / 100, $bills);
+    }
+
+    /** Sales with the debts 220, 320, and 20, the oldest first, and one bill of another customer. */
+    private function debtsOfSara(): array
+    {
+        $this->travel(2)->days();
+        $new = $this->sell(300, 'Sara');
+        $this->travel(-2)->days();
+        $old = $this->sell(100, 'sara');
+        $this->travel(1)->days();
+        return [$old, $this->sell(0, 'Sara'), $new, $this->sell(0, 'Sara Ali')];
+    }
+
+    public function test_one_payment_for_all_bills_pays_the_oldest_bill_first(): void
+    {
+        $bills = $this->debtsOfSara();
+        $this->travelTo('2026-07-01 10:00:00');
+
+        $this->payAll('SARA', 230, 560, ['method' => 'digital'])->assertSessionHasNoErrors()->assertRedirect(route('bill.index'))
+            ->assertSessionHas('success', "Payment saved. The customer still owes $\u{202F}330.");
+
+        $this->assertEquals([0, 310, 20, 320], $this->owed(...$bills));
+        $this->assertSame([['digital', 220.0, $bills[0]->id], ['digital', 10.0, $bills[1]->id]],
+            BillPayment::orderBy('id')->get()->map(fn ($p) => [$p->method, $p->amount, $p->bill_id])->all());
+        // By a cashier who did not make the bills.
+        $this->signInAs($this->cashier)->payAll('Sara', 330, 330)->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Payment saved. All bills of this customer are paid.');
+        $this->assertEquals([0, 0, 0, 320], $this->owed(...$bills));
+        $this->assertEquals(560, BillPayment::sum('amount'));
+    }
+
+    #[TestWith([560.01, 560, 'The customer owes only $560.'])]
+    #[TestWith([10, 550, 'The bills of this customer changed in another window. The customer owes $560 now. Save again only if this is new money.'])]
+    #[TestWith([0, 560, 'The amount field must be greater than 0.'])]
+    #[TestWith([-5, 560, 'The amount field must be greater than 0.'])]
+    #[TestWith([1.005, 560, 'Enter an amount up to 999,999,999 with at most 2 decimals, for example 12.50.'])]
+    public function test_a_wrong_payment_for_all_bills_is_refused(float $amount, float $owed, string $message): void
+    {
+        $bills = $this->debtsOfSara();
+        $this->payAll('Sara', $amount, $owed)->assertSessionHasErrors(['amount' => str_replace('$', "$\u{202F}", $message)]);
+        $this->assertEquals([220, 320, 20, 320], $this->owed(...$bills));
+    }
+
+    public function test_the_same_payment_for_all_bills_sent_again_is_saved_one_time(): void
+    {
+        $bills = $this->debtsOfSara();
+        $id = '01jxs0000000000000000000ab';
+        // The answer of the first request was lost, so the page still shows 560.
+        foreach ([1, 2] as $try)
+            $this->payAll('Sara', 230, 560, ['id' => $id])->assertSessionHasNoErrors()->assertSessionHas('success', "Payment saved. The customer still owes $\u{202F}330.");
+        $this->assertEquals([0, 310, 20, 320], $this->owed(...$bills));
+
+        // Another amount or method with the same ID: not a silent success.
+        foreach ([['amount' => 200], ['method' => 'digital']] as $change)
+            $this->payAll('Sara', 230, 560, $change + ['id' => $id])->assertSessionHasErrors(['amount', 'id']);
+        $this->assertStringContainsString("A payment of $\u{202F}230 was saved", session('errors')->first('amount'));
+
+        // All is paid, and the answer of this request is lost too.
+        foreach ([1, 2] as $try)
+            $this->payAll('Sara', 330, 330, ['id' => '01jxs100000000000000000000'])->assertSessionHas('success', 'Payment saved. All bills of this customer are paid.');
+        $this->payAll('Sara', 330, 330)->assertSessionHasErrors(['amount' => 'This customer owes nothing now. Nothing was saved.']);
+        $this->assertEquals(560, BillPayment::sum('amount'));
+    }
+
+    /** All or nothing: an error at the second bill also removes the payment of the first one. */
+    public function test_a_payment_for_all_bills_is_saved_complete_or_not(): void
+    {
+        $bills = $this->debtsOfSara();
+        $count = 0;
+        BillPayment::creating(function () use (&$count) {
+            if (++$count === 2)
+                throw new RuntimeException('stop');
+        });
+        try {
+            $this->payAll('Sara', 560, 560)->assertStatus(500);
+        } finally {
+            BillPayment::flushEventListeners();
+        }
+        $this->assertSame(2, $count);
+        $this->assertEquals([220, 320, 20, 320], $this->owed(...$bills));
+    }
+
+    public function test_a_payment_for_all_bills_stays_in_its_shop_and_in_one_currency(): void
+    {
+        $bills = $this->debtsOfSara();
+        $this->signInAs($this->shop())->payAll('Sara', 560, 560)->assertSessionHasErrors(['amount' => 'This customer owes nothing now. Nothing was saved.']);
+        auth()->logout();
+        $this->flushSession();
+        $this->payAll('Sara', 560, 560)->assertRedirect(route('login'));
+
+        $this->signInAs($this->owner)->owner->business->update(['currency' => '€']);
+        $this->actingAs($this->owner->fresh());
+        $bills[] = $this->sell(300, 'Sara');
+        $this->payAll('Sara', 580, 580)->assertSessionHasErrors('amount');
+        $this->assertEquals([220, 320, 20, 320, 20], $this->owed(...$bills));
+    }
+
     public function test_a_deleted_bill_takes_its_name_with_it(): void
     {
         $bill = $this->sell(0, self::NAME);

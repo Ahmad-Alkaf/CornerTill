@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Bill\StoreBillPaymentRequest;
+use App\Http\Requests\Bill\StoreCustomerPaymentRequest;
 use App\Models\Bill;
 use App\Models\BillPayment;
+use App\Models\Business;
 use App\Support\Money;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -37,6 +40,72 @@ class BillPaymentController extends Controller
         return redirect()->back()->with('success', $owed > 0
             ? __('Payment saved. The customer still owes :amount.', ['amount' => $this->money($bill, $owed)])
             : __('Payment saved. The bill is paid.'));
+    }
+
+    /** The digits of $id, the ID of a request for all bills of a customer, that count its payments. */
+    private const COUNTER = 4;
+
+    /**
+     * Receive one amount for all unpaid bills of a customer, the oldest bill first. All of it
+     * is saved, or nothing. Each bill gets its own payment. Their IDs start with the ID of the
+     * request, so the same money is saved one time only, as in store().
+     */
+    public function storeForCustomer(StoreCustomerPaymentRequest $request): RedirectResponse
+    {
+        $payment = $request->validated();
+        $business = $request->user()->business;
+        // Not locked: a search with a lock can also lock the bills of other customers.
+        $ids = $business->bills()->unpaid()->ofCustomer($payment['customerName'], exact: true)->pluck('bills.id');
+
+        [$owed, $currency] = DB::transaction(function () use ($business, $payment, $ids) {
+            // Requests for one of these bills wait for each other here, all in one sequence.
+            $bills = $business->bills()->whereKey($ids)->ofCustomer($payment['customerName'], exact: true)
+                ->orderBy('id')->lockForUpdate()->get()
+                ->load('payments')->filter(fn (Bill $bill) => $bill->owedCents() > 0)->sortBy(['created_at', 'id']);
+            $owed = $bills->sum(fn (Bill $bill) => $bill->owedCents());
+            $currency = $bills->first()?->currency ?? $business->currency;
+            return [$owed - $this->saveForBills($bills, $payment, $owed, $currency, $business), $currency];
+        }, 3);
+
+        return redirect()->back()->with('success', $owed > 0
+            ? __('Payment saved. The customer still owes :amount.', ['amount' => Money::format($owed, $currency)])
+            : __('Payment saved. All bills of this customer are paid.'));
+    }
+
+    /** @return int the money that was saved now, in cents: 0 when an earlier request saved it */
+    private function saveForBills(Collection $bills, array $payment, int $owed, ?string $currency, Business $business): int
+    {
+        $amount = Money::cents($payment['amount']);
+        $group = substr($payment['id'], 0, -self::COUNTER);
+        $saved = BillPayment::where('id', 'like', $group . '%')->whereIn('bill_id', $business->bills()->select('id'))->get();
+        if ($saved->isNotEmpty()) {
+            $savedAmount = $saved->sum(fn (BillPayment $part) => Money::cents($part->amount));
+            if ($savedAmount === $amount && $saved->every('method', $payment['method']))
+                return 0;
+            throw ValidationException::withMessages([
+                'amount' => __('A payment of :amount was saved before your last change. Check the bills of this customer. Save again only if this is new money.', ['amount' => Money::format($savedAmount, $currency)]),
+                'id' => 'used',
+            ]);
+        }
+        if ($owed === 0)
+            throw ValidationException::withMessages(['amount' => __('This customer owes nothing now. Nothing was saved.')]);
+        // The page offers one payment only for bills in one currency.
+        if ($owed !== Money::cents($payment['owed']) || $bills->pluck('currency')->unique()->count() > 1)
+            throw ValidationException::withMessages(['amount' => __('The bills of this customer changed in another window. The customer owes :amount now. Save again only if this is new money.', ['amount' => Money::format($owed, $currency)])]);
+        if ($amount > $owed)
+            throw ValidationException::withMessages(['amount' => __('The customer owes only :amount.', ['amount' => Money::format($owed, $currency)])]);
+
+        $left = $amount;
+        foreach ($bills->values() as $number => $bill) {
+            $part = min($left, $bill->owedCents());
+            if ($part === 0)
+                break;
+            $new = $bill->payments()->make(['amount' => $part / 100, 'method' => $payment['method']]);
+            $new->id = $group . str_pad((string) $number, self::COUNTER, '0', STR_PAD_LEFT);
+            $new->save();
+            $left -= $part;
+        }
+        return $amount;
     }
 
     /** @return int|null what the customer still owes, in cents; null: the bill does not exist any more */

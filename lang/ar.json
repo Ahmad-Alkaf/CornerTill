@@ -92,5 +92,9 @@
     "Enter an amount up to 999,999,999 with at most 2 decimals, for example 12.50.": "أدخل مبلغًا لا يتجاوز 999,999,999 وبخانتين عشريتين على الأكثر، مثل 12.50.",
     "The name is saved.": "تم حفظ الاسم.",
     "The name is removed.": "تم حذف الاسم.",
-    "This name was changed in another window. Check it, then save again.": "تغيّر هذا الاسم في نافذة أخرى. راجعه، ثم احفظ مرة أخرى."
+    "This name was changed in another window. Check it, then save again.": "تغيّر هذا الاسم في نافذة أخرى. راجعه، ثم احفظ مرة أخرى.",
+    "Payment saved. All bills of this customer are paid.": "تم حفظ الدفعة. كل فواتير هذا العميل مدفوعة بالكامل.",
+    "This customer owes nothing now. Nothing was saved.": "لا يوجد مبلغ مستحق على هذا العميل الآن. لم يُحفظ شيء.",
+    "The bills of this customer changed in another window. The customer owes :amount now. Save again only if this is new money.": "تغيّرت فواتير هذا العميل في نافذة أخرى. المستحق على العميل الآن :amount. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا.",
+    "A payment of :amount was saved before your last change. Check the bills of this customer. Save again only if this is new money.": "حُفظت دفعة بمبلغ :amount قبل تعديلك الأخير. راجع فواتير هذا العميل. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا."
 }

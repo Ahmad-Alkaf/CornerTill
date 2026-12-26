@@ -74,6 +74,8 @@ Route::middleware(['auth', 'verified', 'subscribed'])->group(function () {
     // A bill that is already deleted (a second window, a double click): show the list again, no error page.
     Route::delete('/bill/{bill}', [BillController::class, 'destroy'])->name('bill.destroy')
         ->missing(fn () => redirect()->back(303));
+    // Before /bill/{bill}/payment.
+    Route::post('/bill/customers/payment', [BillPaymentController::class, 'storeForCustomer'])->name('bill.customers.payment.store');
     Route::post('/bill/{bill}/payment', [BillPaymentController::class, 'store'])->name('bill.payment.store')
         ->missing(fn () => BillPaymentController::billIsGone());
     // A payment that is already removed: show the page again.
