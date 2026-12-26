@@ -1,6 +1,6 @@
 import { InertiaFormProps } from "@/types/global";
 import { useForm } from "@inertiajs/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 //@inertiajs/react does not export these two `setData` types, so they are copied here.
 type setDataByObject<TForm> = (data: TForm) => void;
@@ -45,6 +45,12 @@ export default function useBetterForm<T extends object>(
       ? useForm<T>(initialValue)
       : useForm<T>(rememberKey, initialValue);
 
+  //In @inertiajs/react 1.x `transform(callback)` has no effect when the last render did not
+  //change the data: `post` is still the function of the render before, with the `callback` of
+  //that render. So each render has the same callback, which calls the last one of the form.
+  const transform = useRef((data: T) => data);
+  form.transform((data) => transform.current(data));
+
   const [processing, setProcessing] = useState<boolean>(form.processing);
 
   useEffect(() => {
@@ -78,6 +84,9 @@ export default function useBetterForm<T extends object>(
     ...form,
     setData,
     setAllData,
+    transform: (callback) => {
+      transform.current = callback;
+    },
     isDirty,
     get processing() {
       return processing;
