@@ -333,6 +333,32 @@ class UnpaidBillsTest extends TestCase
         $this->assertSame(200.0, $this->owed($bill));
     }
 
+    public function test_who_can_edit_and_delete_a_bill(): void
+    {
+        $bill = $this->sell(100); // by the owner
+
+        foreach (['another shop' => $this->user('Owner'), 'another person' => $this->cashier] as $user) {
+            $this->signInAs($user)->get(route('bill.edit', $bill))->assertForbidden();
+            $this->edit($bill, 9, ['rest' => 'cash'])->assertForbidden();
+            $this->delete(route('bill.destroy', $bill))->assertForbidden();
+        }
+        auth()->logout();
+        $this->flushSession();
+        $this->get(route('bill.edit', $bill))->assertRedirect(route('login'));
+        $this->edit($bill, 9, ['rest' => 'cash'])->assertRedirect(route('login'));
+        $this->delete(route('bill.destroy', $bill))->assertRedirect(route('login'));
+        $this->assertSame([320.0, null, 90, 0], [$bill->fresh()->total, $bill->fresh()->editId, $this->rice->fresh()->stock, BillPayment::count()]);
+
+        // The person who made the bill, and a maintainer of the shop.
+        $own = $this->signInAs($this->cashier)->sell(100);
+        foreach ([$this->cashier, $this->user('Maintainer', $this->owner->business)] as $user) {
+            $this->signInAs($user)->get(route('bill.edit', $own))->assertOk();
+            $this->edit($own, 9, ['rest' => 'later'])->assertSessionHasNoErrors()->assertSessionHas('success', 'Successfully updated');
+        }
+        $this->delete(route('bill.destroy', $own))->assertSessionHasNoErrors();
+        $this->assertSame([$bill->id], Bill::pluck('id')->all());
+    }
+
     public function test_a_payment_entered_by_mistake_can_be_removed(): void
     {
         $bill = $this->sell(100);
@@ -424,6 +450,7 @@ class UnpaidBillsTest extends TestCase
     {
         $bread = $this->product('Bread', 5);
         $bill = $this->signInAs($this->cashier)->sell(500);
+        $this->get(route('bill.show', $bill->id))->assertInertia(fn (Assert $page) => $page->where('bill.changed_at', null)->etc());
         $this->travelTo('2026-06-20 09:00:00');
 
         // The owner removes 4 items and adds another product.
@@ -697,6 +724,22 @@ class UnpaidBillsTest extends TestCase
 
         $this->submit($total, 10, ['total' => $total])->assertSessionHasNoErrors();
         $this->assertSame([], $this->unpaid()[0]);
+    }
+
+    public function test_a_price_that_changed_while_an_edit_was_open_is_not_a_surprise(): void
+    {
+        $bill = $this->sell(320);
+        $tea = $this->product('Tea', 8);
+        $lines = [['product_id' => $this->rice->id, 'quantity' => 10], ['product_id' => $tea->id, 'quantity' => 1]];
+        $tea->update(['price' => 10]);
+
+        $edit = fn (float $total) => $this->edit($bill, 10, ['bill_details' => $lines, 'total' => $total, 'rest' => 'cash']);
+        $edit(328)->assertSessionHasErrors(['serverError', 'total']);
+        $this->assertStringContainsString('The total is 330 now', session('errors')->first('serverError'));
+        $this->assertSame([320.0, null, 0], [$bill->fresh()->total, $bill->fresh()->editId, BillPayment::count()]);
+
+        $edit(330)->assertSessionHasNoErrors();
+        $this->assertSame([330.0, 10.0], [$bill->fresh()->total, BillPayment::sole()->amount]);
     }
 
     public function test_a_cart_submitted_again_shows_what_the_customer_owes(): void
