@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { router } from "@inertiajs/react";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
-import { IBill, IPaymentMethod } from "@/types";
+import { IBill, IPaymentMethod, IReceipt } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
 import ID from "@/Utilities/ID";
 import Num from "@/Utilities/Num";
@@ -12,6 +12,7 @@ import PrimaryMaterialBtn from "../Buttons/Material/PrimaryMaterialBtn";
 import SecondaryMaterialBtn from "../Buttons/Material/SecondaryMaterialBtn";
 import AmountInput from "../Inputs/AmountInput";
 import RadioOptions from "../Inputs/RadioOptions";
+import BillHint from "../BillHint";
 import TemplateModal from "./TemplateModal";
 
 /**
@@ -24,7 +25,7 @@ export default function ReceivePaymentModal({
   isOpen,
   requestClose,
 }: {
-  bill: Pick<IBill, "id" | "currency">;
+  bill: IBill | IReceipt;
   totals: IBillTotals;
   isOpen: boolean;
   requestClose: () => void;
@@ -58,8 +59,13 @@ export default function ReceivePaymentModal({
 
   /** Money that the customer gave above the debt. The payment is only the debt. */
   const change = Number((amount - owed).toFixed(2));
+  /** Shown while the cashier types, and not only after Save. */
+  const isTooMuch = method === "digital" && change > 0;
+  const problem = isTooMuch
+    ? t("The amount is higher than the debt. Only cash can have change.")
+    : message;
 
-  function refuse(text: string) {
+  function refuse(text?: string) {
     setMessage(text);
     amountRef.current?.focus();
     amountRef.current?.select();
@@ -73,10 +79,7 @@ export default function ReceivePaymentModal({
     if (input?.validity.customError) return refuse(input.validationMessage);
     if (amount === 0)
       return refuse(t("Enter the amount that the customer pays now."));
-    if (method === "digital" && change > 0)
-      return refuse(
-        t("The amount is higher than the debt. Only cash can have change."),
-      );
+    if (isTooMuch) return refuse();
 
     const notConfirmed = () => {
       unconfirmed.current = true;
@@ -142,6 +145,7 @@ export default function ReceivePaymentModal({
       <form className="mt-1" onSubmit={handleSubmit} noValidate>
         <p className="text-gray-700">
           <ID id={bill.id} />
+          <BillHint bill={bill} className="block" />
           <span className="mt-1 block text-lg">
             {t("Customer owes")}:{" "}
             <Num
@@ -167,8 +171,8 @@ export default function ReceivePaymentModal({
                 value={amount}
                 disabled={processing}
                 required
-                error={message !== undefined}
-                aria-invalid={message !== undefined}
+                error={problem !== undefined}
+                aria-invalid={problem !== undefined}
                 aria-describedby="payment-message payment-result"
                 errorMsg={undefined}
                 hideError={undefined}
@@ -191,7 +195,9 @@ export default function ReceivePaymentModal({
                   <Amount currency={currency} amount={-change} />
                 </>
               ) : (
-                amount > 0 && t("The bill is paid after this payment.")
+                amount > 0 &&
+                !isTooMuch &&
+                t("The bill is paid after this payment.")
               )}
             </p>
 
@@ -214,9 +220,9 @@ export default function ReceivePaymentModal({
         <p
           id="payment-message"
           role="alert"
-          className={message ? "mt-2 text-danger-700" : ""}
+          className={problem ? "mt-2 text-danger-700" : ""}
         >
-          {message}
+          {problem}
         </p>
 
         <div className="mt-4 flex flex-col gap-4 sm:flex-row-reverse">

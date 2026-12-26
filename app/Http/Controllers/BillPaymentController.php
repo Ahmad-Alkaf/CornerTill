@@ -35,7 +35,7 @@ class BillPaymentController extends Controller
             return self::billIsGone();
 
         return redirect()->back()->with('success', $owed > 0
-            ? __('Payment saved. The customer still owes :amount.', ['amount' => Money::format($owed)])
+            ? __('Payment saved. The customer still owes :amount.', ['amount' => $this->money($bill, $owed)])
             : __('Payment saved. The bill is paid.'));
     }
 
@@ -53,7 +53,7 @@ class BillPaymentController extends Controller
             if (Money::cents($saved->amount) === $amount && $saved->method === $payment['method'])
                 return $owed;
             throw ValidationException::withMessages([
-                'amount' => __('A payment of :amount was saved before your last change. Check the payments of this bill. Save again only if this is new money.', ['amount' => Money::format(Money::cents($saved->amount))]),
+                'amount' => __('A payment of :amount was saved before your last change. Check the payments of this bill. Save again only if this is new money.', ['amount' => $this->money($bill, Money::cents($saved->amount))]),
                 // The page makes a new ID for the next payment.
                 'id' => 'used',
             ]);
@@ -61,15 +61,21 @@ class BillPaymentController extends Controller
         if ($owed === 0)
             throw ValidationException::withMessages(['amount' => __('This bill is paid already. Nothing was saved.')]);
         if ($owed !== Money::cents($payment['owed']))
-            throw ValidationException::withMessages(['amount' => __('This bill changed in another window. The customer owes :amount now. Save again only if this is new money.', ['amount' => Money::format($owed)])]);
+            throw ValidationException::withMessages(['amount' => __('This bill changed in another window. The customer owes :amount now. Save again only if this is new money.', ['amount' => $this->money($bill, $owed)])]);
         if ($amount > $owed)
-            throw ValidationException::withMessages(['amount' => __('The customer owes only :amount.', ['amount' => Money::format($owed)])]);
+            throw ValidationException::withMessages(['amount' => __('The customer owes only :amount.', ['amount' => $this->money($bill, $owed)])]);
 
         $new = $bill->payments()->make(['amount' => $payment['amount'], 'method' => $payment['method']]);
         if ($id !== null)
             $new->id = $id;
         $new->save();
         return $owed - $amount;
+    }
+
+    /** The amount for a message, in the currency of the bill. */
+    private function money(Bill $bill, int $cents): string
+    {
+        return Money::format($cents, $bill->currency ?? $bill->business->currency);
     }
 
     /** Remove a payment that was entered by mistake. The customer owes the amount again. */

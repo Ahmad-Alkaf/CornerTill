@@ -9,7 +9,7 @@ import {
 } from "@/Utilities/billPayments";
 import Num from "@/Utilities/Num";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
-import { useEffect, useRef } from "react";
+import { RefObject, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 
 /**
@@ -22,6 +22,7 @@ export default function EditPayment({
   before,
   payment,
   showUnpaid,
+  focusRef,
 }: {
   form: UseBetterForm<ICreateBill | IBill>;
   /** The bill before the edit. */
@@ -30,6 +31,8 @@ export default function EditPayment({
   payment: IEditPayment;
   /** The cashier did not select how the customer pays the difference. */
   showUnpaid: boolean;
+  /** The first focus of the window. */
+  focusRef: RefObject<HTMLInputElement>;
 }) {
   const { t } = useTranslation();
   const { paid, difference, rest } = payment;
@@ -44,7 +47,12 @@ export default function EditPayment({
     <div className="mt-3 w-full space-y-2">
       <p className="text-lg text-gray-700">
         {t("Paid until now")}:{" "}
-        <Num className="font-semibold text-gray-900" amount={paid} />
+        <Num
+          className="whitespace-nowrap font-semibold text-gray-900"
+          showCurrency
+          currency={bill.currency ?? undefined}
+          amount={paid}
+        />
       </p>
       <p id="edit-result" role="status" className="text-xl text-gray-900">
         {difference === 0 ? (
@@ -79,6 +87,7 @@ export default function EditPayment({
           onChange={(value) => form.setData("rest", value)}
           disabled={form.processing}
           describedBy="rest-message"
+          focusRef={focusRef}
         />
       )}
       {difference < 0 && (
@@ -89,6 +98,7 @@ export default function EditPayment({
           value={rest === "later" ? null : rest}
           onChange={(value) => form.setData("giveBack", value)}
           disabled={form.processing}
+          focusRef={focusRef}
         />
       )}
       <p id="rest-message" role="alert" className="text-danger-700">

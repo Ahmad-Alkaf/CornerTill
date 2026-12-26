@@ -1,4 +1,4 @@
-import { IBill } from "@/types";
+import { IBill, IReceipt } from "@/types";
 import moment from "moment";
 import { useTranslation } from "react-i18next";
 
@@ -12,19 +12,22 @@ export default function BillHint({
   bill,
   className = "",
 }: {
-  bill: IBill;
+  bill: IBill | IReceipt;
   className?: string;
 }) {
   const isArabic = useTranslation().i18n.resolvedLanguage === "ar";
   const comma = isArabic ? "، " : ", ";
-  const names = bill.bill_details.map((d) => d.productName ?? d.product.name);
+  const names = bill.bill_details.map(
+    (d) => d.productName ?? ("product" in d ? d.product.name : ""),
+  );
   const more = names.length - SHOWN_PRODUCTS;
   return (
     <span className={className}>
       <span className="block whitespace-nowrap">
         {moment(bill.created_at)
           .locale(isArabic ? "ar" : "en")
-          .format("ddd D MMM YYYY, LT")}
+          //The short Arabic names have no article ("سبت").
+          .format(`${isArabic ? "dddd" : "ddd"} D MMM YYYY, LT`)}
       </span>
       <span className="flex max-w-[15rem] gap-1 text-gray-900">
         {/* A long name does not hide "+3". */}

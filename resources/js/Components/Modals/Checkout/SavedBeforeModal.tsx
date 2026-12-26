@@ -67,13 +67,23 @@ export default function SavedBeforeModal({ bill }: { bill: ISavedBefore }) {
                 t("Digital payment")
               ) : (
                 <>
-                  {t("Cash Received")}: <Num amount={bill.cashReceived} />
+                  {t("Cash Received")}:{" "}
+                  <Num
+                    amount={bill.cashReceived}
+                    showCurrency
+                    currency={bill.currency ?? undefined}
+                  />
                 </>
               )}
             </span>
             {bill.owed > 0 && (
               <span className="block">
-                {t("Customer owes")}: <Num amount={bill.owed} />
+                {t("Customer owes")}:{" "}
+                <Num
+                  amount={bill.owed}
+                  showCurrency
+                  currency={bill.currency ?? undefined}
+                />
               </span>
             )}
             <span className="block">

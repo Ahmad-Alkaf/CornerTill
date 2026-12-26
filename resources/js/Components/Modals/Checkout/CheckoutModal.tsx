@@ -30,6 +30,7 @@ export default function CheckoutModal({
 }) {
   const taxPercent = useSaleTaxPercent(form.data);
   const linkRef = useRef<HTMLAnchorElement>(null);
+  const focusRef = useRef<HTMLInputElement>(null);
   const page =
     usePage<AuthPageProps<{ createdUpdatedBillId?: string; bill?: IBill | null }>>()
       .props;
@@ -182,6 +183,7 @@ export default function CheckoutModal({
         title={t("Checkout")}
         open={isShow}
         closeModal={() => requestClose()}
+        initialFocus={focusRef}
       >
         <form className="mt-3" onSubmit={handleSubmit}>
           <TotalInfo bill={form.data} />
@@ -192,6 +194,7 @@ export default function CheckoutModal({
               before={before}
               payment={edit}
               showUnpaid={showUnpaid}
+              focusRef={focusRef}
             />
           ) : (
             <FormFields form={form} showUnpaid={showUnpaid} />
