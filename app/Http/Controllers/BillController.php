@@ -559,24 +559,39 @@ class BillController extends Controller
         return Bill::whereKey($bill->id)->lockForUpdate()->first();
     }
 
-    /** Write, change, or remove the name of the customer (Bill::nameCustomer()). */
+    /**
+     * Write, change, or remove the name of the customer (Bill::nameCustomer()). A new name can
+     * also go on all other bills with the old name, for a name that the shop wrote wrong. The
+     * name goes away from one bill only: without it, the shop does not find the debt.
+     */
     public function update(UpdateBillRequest $request, Bill $bill): RedirectResponse
     {
         ['customerName' => $name, 'shownName' => $shown] = $request->validated();
-        $isSaved = DB::transaction(function () use ($bill, $name, $shown) {
-            $bill = $this->lockBill($bill);
+        $isForAll = $request->boolean('allBills') && CustomerName::clean($name) !== null && CustomerName::clean($shown) !== null;
+        // Not locked: a search with a lock can also lock the bills of other customers.
+        $others = fn () => $bill->business->bills()->ofCustomer($shown, exact: true)->whereKeyNot($bill->id);
+        $ids = $isForAll ? $others()->pluck('bills.id') : collect();
+
+        $count = DB::transaction(function () use ($bill, $name, $shown, $others, $ids) {
+            // In the sequence of the payments for all bills of a customer.
+            $bill = Bill::whereKey([$bill->id, ...$ids])->orderBy('id')->lockForUpdate()->get()->find($bill->id);
             if (!$bill)
-                return false;
+                return 0;
             // The same request can arrive two times, after a lost answer.
             if (!$this->hasSameName($bill, $shown) && !$this->hasSameName($bill, $name))
                 throw ValidationException::withMessages(['customerName' => __('This name was changed in another window. Check it, then save again.')]);
             if (!$bill->nameCustomer($name))
                 throw ValidationException::withMessages(['customerName' => __('This bill is paid already. Nothing was saved.')]);
-            return true;
-        });
-        if (!$isSaved)
+            // Only the bills that still have the old name.
+            return 1 + ($ids->isEmpty() ? 0 : $others()->whereKey($ids)->toBase()->update(Bill::nameColumns($name)));
+        }, 3);
+        if ($count === 0)
             return BillPaymentController::billIsGone();
-        return redirect()->back()->with('success', $name === null ? __('The name is removed.') : __('The name is saved.'));
+        return redirect()->back()->with('success', match (true) {
+            $name === null => __('The name is removed.'),
+            $count > 1 => __('The name is saved on :count bills.', ['count' => $count]),
+            default => __('The name is saved.'),
+        });
     }
 
     /**

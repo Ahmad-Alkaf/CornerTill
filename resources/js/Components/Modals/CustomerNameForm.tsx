@@ -5,7 +5,9 @@ import { IBill } from "@/types";
 import onNoAnswer from "@/Utilities/onNoAnswer";
 import PrimaryMaterialBtn from "../Buttons/Material/PrimaryMaterialBtn";
 import SecondaryMaterialBtn from "../Buttons/Material/SecondaryMaterialBtn";
+import Checkbox from "../Checkbox";
 import CustomerNameInput from "../Inputs/CustomerNameInput";
+import { NUMBER_LOCALE } from "@/Utilities/Num";
 
 /** Adds, changes, or removes the name of the customer on a bill, and nothing else. */
 export default function CustomerNameForm({
@@ -22,10 +24,16 @@ export default function CustomerNameForm({
   const [name, setName] = useState(shown);
   const [message, setMessage] = useState<string>();
   const [processing, setProcessing] = useState(false);
+  /** The other bills with the old name. */
+  const others = shown === "" ? 0 : (bill.customer?.bills ?? 1) - 1;
+  const [isForAll, setForAll] = useState(false);
   const input = useRef<HTMLInputElement>(null);
 
   //Another person changed the name: the field shows the new one.
-  useEffect(() => setName(shown), [shown]);
+  useEffect(() => {
+    setName(shown);
+    setForAll(false);
+  }, [shown]);
   //After the request, because a disabled field takes no focus.
   useEffect(() => {
     if (message && !processing) input.current?.focus();
@@ -35,7 +43,8 @@ export default function CustomerNameForm({
     e.preventDefault();
     if (processing) return;
     const newName = name.trim() || null;
-    if (newName === (bill.customerName ?? null)) return onCancel();
+    const allBills = isForAll && newName !== null;
+    if (newName === (bill.customerName ?? null) && !allBills) return onCancel();
 
     const notSignedIn = () =>
       alert(
@@ -51,7 +60,7 @@ export default function CustomerNameForm({
     setMessage(undefined);
     router.patch(
       route("bill.update", bill.id),
-      { customerName: newName, shownName: bill.customerName ?? null },
+      { customerName: newName, shownName: bill.customerName ?? null, allBills },
       {
         preserveScroll: true,
         onStart: () => setProcessing(true),
@@ -84,6 +93,23 @@ export default function CustomerNameForm({
         disabled={processing}
         saveWithEnter
       />
+      {others > 0 && name.trim() !== "" && (
+        <Checkbox
+          label={
+            <span className="text-base text-gray-700">
+              {t("Also on the other bills of this customer ({{number}})", {
+                number: others.toLocaleString(NUMBER_LOCALE),
+              })}
+            </span>
+          }
+          name="allBills"
+          className="h-5 w-5"
+          checked={isForAll}
+          disabled={processing}
+          onChange={() => setForAll(!isForAll)}
+          errorMsg=""
+        />
+      )}
       {shown !== "" && (
         <p className="ms-1 mt-1 text-sm text-gray-600">
           {t("To remove the name, empty the field.")}

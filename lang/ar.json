@@ -99,6 +99,7 @@
     "Payment saved. All bills of this customer are paid.": "تم حفظ الدفعة. كل فواتير هذا العميل مدفوعة بالكامل.",
     "Nothing was saved. This customer has no unpaid bills now: the bills were paid, or they have another name.": "لم يُحفظ شيء. لا توجد الآن فواتير غير مدفوعة بهذا الاسم: إما أنها دُفعت، أو تغيّر الاسم المكتوب عليها.",
     "Nothing was saved. This customer has unpaid bills in two currencies now. Receive the payment on each bill.": "لم يُحفظ شيء. لهذا العميل الآن فواتير غير مدفوعة بعملتين. استلم الدفعة على كل فاتورة وحدها.",
+    "The name is saved on :count bills.": "تم حفظ الاسم. عدد الفواتير التي تغيّر اسمها: :count.",
     "The bills of this customer changed in another window. The customer owes :amount now. Save again only if this is new money.": "تغيّرت فواتير هذا العميل في نافذة أخرى. المستحق على العميل الآن :amount. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا.",
     "A payment of :amount was saved before your last change. Check the bills of this customer. Save again only if this is new money.": "حُفظت دفعة بمبلغ :amount قبل تعديلك الأخير. راجع فواتير هذا العميل. احفظ مرة أخرى فقط إذا كان هذا مبلغًا جديدًا.",
     "This payment was sent before for other bills, so nothing was saved now. Check the customer and the amount, then save again.": "أُرسلت هذه الدفعة من قبل لفواتير أخرى، لذلك لم يُحفظ شيء الآن. تحقق من العميل والمبلغ، ثم احفظ مرة أخرى."

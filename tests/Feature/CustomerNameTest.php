@@ -108,9 +108,9 @@ class CustomerNameTest extends TestCase
         ]);
     }
 
-    private function rename(Bill $bill, ?string $name, ?string $shown): TestResponse
+    private function rename(Bill $bill, ?string $name, ?string $shown, bool $allBills = false): TestResponse
     {
-        return $this->from(route('bill.index'))->patch(route('bill.update', $bill), ['customerName' => $name, 'shownName' => $shown]);
+        return $this->from(route('bill.index'))->patch(route('bill.update', $bill), ['customerName' => $name, 'shownName' => $shown, 'allBills' => $allBills]);
     }
 
     private const NO_BILLS = 'Nothing was saved. This customer has no unpaid bills now: the bills were paid, or they have another name.';
@@ -495,6 +495,48 @@ class CustomerNameTest extends TestCase
     }
 
     /** The receipt shows the date of the last change, and the limit of the plan counts `updated_at`. */
+    public function test_a_wrong_name_is_corrected_on_all_bills_of_the_customer(): void
+    {
+        $bills = [$this->sell(0, 'Omr'), $this->sell(100, 'omr'), $this->sell(0, 'Omr'), $this->sell(0, 'Omr Ali')];
+        $this->pay($bills[2], 320, 320);
+        $names = fn () => array_map(fn (Bill $bill) => $bill->readCustomerName(), $bills);
+        $dates = Bill::orderBy('id')->pluck('updated_at', 'id')->all();
+        $this->signInAs($this->cashier)->travel(1)->days();
+
+        // Without the tick, only this bill. An empty name goes away from this bill only.
+        $this->rename($bills[0], 'Omar', 'Omr')->assertSessionHas('success', 'The name is saved.');
+        $this->assertSame(['Omar', 'omr', 'Omr', 'Omr Ali'], $names());
+        $this->rename($bills[0], 'Omr', 'Omar');
+        $this->rename($bills[0], null, 'Omr', true)->assertSessionHas('success', 'The name is removed.');
+        $this->assertSame([null, 'omr', 'Omr', 'Omr Ali'], $names());
+        $this->rename($bills[0], 'Omr', null, true)->assertSessionHas('success', 'The name is saved.');
+        $this->assertSame(['Omr', 'omr', 'Omr', 'Omr Ali'], $names());
+
+        // Another window changed the name of this bill: nothing is saved, also not on the other bills.
+        $this->rename($bills[0], 'Zaid', 'Omr');
+        $this->rename($bills[0], 'Omar', 'Omr', true)->assertSessionHasErrors('customerName');
+        $this->assertSame(['Zaid', 'omr', 'Omr', 'Omr Ali'], $names());
+        $this->rename($bills[0], 'Omr', 'Zaid');
+
+        // Also the paid bill, and not another customer.
+        $this->rename($bills[0], 'Omar', 'Omr', true)->assertSessionHas('success', 'The name is saved on 3 bills.');
+        $this->assertSame(['Omar', 'Omar', 'Omar', 'Omr Ali'], $names());
+        $this->assertSame(['Omar', 'Omar', 'Omar'], $this->namesOf('Omar', unpaid: false, exact: true));
+        $this->assertEquals($dates, Bill::orderBy('id')->pluck('updated_at', 'id')->all());
+        // The answer was lost, and the same request comes again.
+        $this->rename($bills[0], 'Omar', 'Omr', true)->assertSessionHasNoErrors();
+        $this->assertSame(['Omar', 'Omar', 'Omar', 'Omr Ali'], $names());
+    }
+
+    public function test_the_same_name_in_another_shop_does_not_change(): void
+    {
+        $mine = $this->sell(0, 'Omr');
+        $bill = $this->sell(0, 'Omr');
+        $bill->forceFill(['business_id' => $this->shop()->business_id])->save();
+        $this->rename($mine, 'Omar', 'Omr', true)->assertSessionHas('success', 'The name is saved.');
+        $this->assertSame(['Omar', 'Omr'], [$mine->readCustomerName(), $bill->readCustomerName()]);
+    }
+
     public function test_a_name_does_not_change_the_date_of_the_bill(): void
     {
         $bill = $this->sell(0);

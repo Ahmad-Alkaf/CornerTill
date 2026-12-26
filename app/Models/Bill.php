@@ -217,11 +217,15 @@ class Bill extends Model
         $name = CustomerName::clean($name);
         if ($name !== null && $this->load('payments')->owedCents() === 0 && $this->readCustomerName() === null)
             return false;
-        static::whereKey($this->id)->toBase()->update([
-            'customerName' => $name,
-            'customerKey' => $name === null ? null : CustomerName::key($name),
-        ]);
+        static::whereKey($this->id)->toBase()->update(self::nameColumns($name));
         return true;
+    }
+
+    /** @return array{customerName: ?string, customerKey: ?string} */
+    public static function nameColumns(?string $name): array
+    {
+        $name = CustomerName::clean($name);
+        return ['customerName' => $name, 'customerKey' => $name === null ? null : CustomerName::key($name)];
     }
 
     /** The bills with a name. MySQL does not select this index itself, and then it calculates the debt of each bill of the shop. */
