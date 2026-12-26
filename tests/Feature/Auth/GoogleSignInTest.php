@@ -403,9 +403,9 @@ class GoogleSignInTest extends TestCase
             'created_at' => now()->subDay(), 'updated_at' => now()->subDay(),
         ]);
 
-        // A receipt link is public: the account of the cashier has no `has_password` there.
+        // A receipt link is public: the account of the cashier is not there.
         $this->withoutVite()->get('/bill/' . $bill->id)->assertOk()
-            ->assertInertia(fn (Assert $page) => $page->where('bill.created_by.id', $user->id)->missing('bill.created_by.has_password'));
+            ->assertInertia(fn (Assert $page) => $page->where('bill.cashier', $user->name)->missing('bill.created_by')->missing('auth.user.has_password'));
 
         $this->actingAs($user)->get('/profile')->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('auth.user.has_password', false));

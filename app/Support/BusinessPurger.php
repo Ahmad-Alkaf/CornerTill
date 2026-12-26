@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 /**
- * Deletes all data of a deleted (soft-deleted) business permanently: bills and
- * bill details, products and their image files, the logo file, all accounts
+ * Deletes all data of a deleted (soft-deleted) business permanently: bills with
+ * their details and payments, products and their image files, the logo file, all accounts
  * (also deleted ones) with their tokens and password-reset rows, the Paddle
  * rows, and the business row.
  *
@@ -39,9 +39,10 @@ class BusinessPurger
         if (($blocker = $this->blocker($businessId)) !== null)
             throw new RuntimeException($blocker);
 
-        // 1. Bills and bill details.
+        // 1. Bills, bill details, and payments.
         while (($billIds = DB::table('bills')->where('business_id', $businessId)->orderBy('id')->limit(self::CHUNK)->pluck('id'))->isNotEmpty()) {
             DB::transaction(function () use ($billIds, &$counts) {
+                $counts['bill_payments'] += DB::table('bill_payments')->whereIn('bill_id', $billIds)->delete();
                 $counts['bill_details'] += DB::table('bill_details')->whereIn('bill_id', $billIds)->delete();
                 $counts['bills'] += DB::table('bills')->whereIn('id', $billIds)->delete();
             });
@@ -112,6 +113,10 @@ class BusinessPurger
                 ->filter(fn ($p) => $p->img !== null && $this->storedPath($p->img) !== null)->count(),
             'accounts' => DB::table('users')->where('business_id', $businessId)->count(),
             'logo' => $business->logo !== null && $this->storedPath($business->logo) !== null ? 1 : 0,
+            'bill_payments' => DB::table('bill_payments')
+                ->join('bills', 'bills.id', '=', 'bill_payments.bill_id')
+                ->where('bills.business_id', $businessId)
+                ->count(),
         ];
     }
 
@@ -141,7 +146,7 @@ class BusinessPurger
     /** @return array<string,int> */
     private function emptyCounts(): array
     {
-        return ['bills' => 0, 'bill_details' => 0, 'products' => 0, 'product_images' => 0, 'accounts' => 0, 'logo' => 0];
+        return ['bills' => 0, 'bill_details' => 0, 'products' => 0, 'product_images' => 0, 'accounts' => 0, 'logo' => 0, 'bill_payments' => 0];
     }
 
     /**

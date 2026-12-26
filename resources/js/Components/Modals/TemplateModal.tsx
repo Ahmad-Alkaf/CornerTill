@@ -3,6 +3,7 @@ import {
   Fragment,
   PropsWithChildren,
   ReactNode,
+  RefObject,
   useRef,
 } from "react";
 import { Dialog, Transition } from "@headlessui/react";
@@ -24,6 +25,7 @@ export default function TemplateModal({
   title,
   icon,
   focusTitle = false,
+  initialFocus,
 }: PropsWithChildren<{
   open: boolean;
   closeModal: (clickedButtonText?: string) => any;
@@ -33,6 +35,8 @@ export default function TemplateModal({
   /** The first focus is on the title, not on the first button: Enter (for example
    * of a barcode scanner) does not close the window before the user reads it. */
   focusTitle?: boolean;
+  /** The element of the first focus. Without it (or when it is empty): the first field or button. */
+  initialFocus?: RefObject<HTMLElement>;
 }>) {
   const cancelButtonRef = useRef(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -42,7 +46,7 @@ export default function TemplateModal({
       <Dialog
         as="div"
         className="relative z-10"
-        initialFocus={focusTitle ? titleRef : cancelButtonRef}
+        initialFocus={focusTitle ? titleRef : initialFocus ?? cancelButtonRef}
         onClose={() => closeModal()}
       >
         <Transition.Child

@@ -1,4 +1,4 @@
-import { IBill, IUser } from "@/types";
+import { IReceipt, IUser } from "@/types";
 import BillInfo from "./Partials/BillInfo";
 import { PageProps } from "@inertiajs/core";
 import { Head } from "@inertiajs/react";
@@ -10,8 +10,11 @@ import { useTranslation } from "react-i18next";
 export default function Bill({
   auth: { user },
   bill,
+  can,
 }: PageProps & {
-  bill: IBill;
+  bill: IReceipt;
+  /** False for a customer, or another person with the link. */
+  can: { receivePayment: boolean; removePayment: boolean };
   auth: { user: IUser | null };
 }) {
   useEffect(() => {
@@ -39,7 +42,7 @@ export default function Bill({
     <>
       <Head title={t("Simplified Invoice")} />
       <GuestAuthLayout user={user} header={<BillHeader bill={bill} />}>
-        <BillInfo bill={bill} />
+        <BillInfo bill={bill} can={can} />
       </GuestAuthLayout>
     </>
   );

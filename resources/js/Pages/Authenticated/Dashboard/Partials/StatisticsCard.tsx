@@ -18,6 +18,7 @@ export function StatisticsCard({
   footer,
   tooltip,
   suffix,
+  note,
 }: StatisticsCardProps) {
   const { t } = useTranslation();
   return (
@@ -65,7 +66,11 @@ export function StatisticsCard({
             onPointerEnterCapture={undefined}
             onPointerLeaveCapture={undefined}
           >
-            <Num amount={value} showCurrency={showCurrency} suffix={suffix} />
+            {typeof value === "number" ? (
+              <Num amount={value} showCurrency={showCurrency} suffix={suffix} />
+            ) : (
+              value
+            )}
           </Typography>
         </CardBody>
       </Tooltip>
@@ -101,6 +106,16 @@ export function StatisticsCard({
           </Typography>
         </CardFooter>
       )}
+      {note && (
+        <CardFooter
+          className="border-t border-blue-gray-50 px-4 py-2 font-normal text-blue-gray-600"
+          placeholder={undefined}
+          onPointerEnterCapture={undefined}
+          onPointerLeaveCapture={undefined}
+        >
+          {note}
+        </CardFooter>
+      )}
     </Card>
   );
 }
@@ -109,11 +124,13 @@ export interface StatisticsCardProps {
   icon: ReactNode;
   title: string;
   tooltip?: string;
-  value: number;
+  value: number | ReactNode;
   showCurrency?: boolean;
   suffix?: string;
   footer?: {
     increase: number | null; // +3% / -5%
     label: string; //"than last week";
   };
+  /** In place of the footer. */
+  note?: ReactNode;
 }

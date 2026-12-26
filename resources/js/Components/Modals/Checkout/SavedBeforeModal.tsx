@@ -12,6 +12,8 @@ export interface ISavedBefore {
   total: number;
   currency: string | null;
   cashReceived: number | null;
+  /** What the customer still has to pay. */
+  owed: number;
   created_at: string;
   /** false: the bill has another payment than the cart that was submitted again. */
   samePayment: boolean;
@@ -65,10 +67,25 @@ export default function SavedBeforeModal({ bill }: { bill: ISavedBefore }) {
                 t("Digital payment")
               ) : (
                 <>
-                  {t("Cash Received")}: <Num amount={bill.cashReceived} />
+                  {t("Cash Received")}:{" "}
+                  <Num
+                    amount={bill.cashReceived}
+                    showCurrency
+                    currency={bill.currency ?? undefined}
+                  />
                 </>
               )}
             </span>
+            {bill.owed > 0 && (
+              <span className="block">
+                {t("Customer owes")}:{" "}
+                <Num
+                  amount={bill.owed}
+                  showCurrency
+                  currency={bill.currency ?? undefined}
+                />
+              </span>
+            )}
             <span className="block">
               {moment(bill.created_at)
                 .locale(i18n.resolvedLanguage === "ar" ? "ar" : "en")

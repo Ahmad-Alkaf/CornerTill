@@ -42,7 +42,7 @@ class BillSaleValuesTest extends TestCase
     private function sell(array $lines, ?string $oldBillId = null): Bill
     {
         $payload = ['cashReceived' => null, 'bill_details' => $lines];
-        if ($oldBillId) $payload['id'] = $oldBillId;
+        if ($oldBillId) $payload += ['id' => $oldBillId, 'lastEditId' => null, 'rest' => 'cash'];
         $response = $this->actingAs($this->owner)->post(route('bill.store'), $payload);
         $id = session('createdUpdatedBillId');
         $response->assertSessionHasNoErrors()->assertRedirect(route('bill.create', ['saved' => $id]));
@@ -105,8 +105,7 @@ class BillSaleValuesTest extends TestCase
             ['product_id' => $pear->id, 'quantity' => 1],
         ], $old->id);
 
-        $this->assertNotSame($old->id, $new->id);
-        $this->assertNull(Bill::find($old->id));
+        $this->assertSame($old->id, $new->id);
         $this->assertSame(0.15, $new->taxPercent);
         $this->assertSame($old->created_at->toDateTimeString(), $new->created_at->toDateTimeString());
         $lines = $new->bill_details->keyBy('product_id');

@@ -31,7 +31,7 @@ export default function useStatisticsChartsData(
     return [
       {
         title: "Monthly Sales",
-        description: "Total sales of current year (Tax included)",
+        description: "Total sales of each of the last 12 months (Tax included)",
         chart: salesChart,
       },
       {

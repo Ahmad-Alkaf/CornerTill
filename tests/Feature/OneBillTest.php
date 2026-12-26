@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 /**
@@ -201,32 +202,62 @@ class OneBillTest extends TestCase
         $this->assertSame(97, $this->stock($this->apple));
     }
 
-    public function test_an_update_submitted_again_opens_the_updated_bill(): void
+    /** The request of the edit page. A bill of submit() was paid with a note of 20. */
+    private function edit(string $bill, int $apples, array $more = []): TestResponse
+    {
+        return $this->submit($apples, $more + ['id' => $bill, 'newId' => self::ID, 'lastEditId' => null, 'rest' => 'cash']);
+    }
+
+    public function test_an_edit_submitted_again_is_saved_one_time(): void
     {
         $this->submit(3)->assertSessionHasNoErrors();
-        $old = Bill::sole()->id;
+        $bill = Bill::sole()->id;
 
         foreach ([1, 2] as $time)
-            $this->submit(5, ['id' => $old, 'newId' => self::ID])->assertSessionHasNoErrors()
-                ->assertRedirect(route('bill.create', ['saved' => self::ID]));
-        $this->submit(6, ['id' => $old, 'newId' => self::ID])->assertSessionHasErrors('serverError')
-            ->assertRedirect(route('bill.index'));
+            $this->edit($bill, 5)->assertSessionHasNoErrors()->assertRedirect(route('bill.create', ['saved' => $bill]));
+        // The cashier changed the cart, or the payment, after the first Submit.
+        foreach ([[6, []], [5, ['rest' => 'digital']], [5, ['rest' => 'later']]] as [$apples, $more])
+            $this->edit($bill, $apples, $more)->assertSessionHasErrors('serverError')->assertRedirect(route('bill.index'));
 
-        $this->assertSame(self::ID, Bill::sole()->id);
+        $this->assertStringContainsString('#' . substr($bill, -8), session('errors')->first('serverError'));
+        $this->assertSame([$bill, self::ID], [Bill::sole()->id, Bill::sole()->editId]);
+        $this->assertSame(1, Bill::sole()->payments()->count());
         $this->assertSame(95, $this->stock($this->apple));
     }
 
-    public function test_an_update_of_a_bill_that_another_request_deleted_gets_a_message(): void
+    /** Each one read the bill before the other one saved it. */
+    #[TestWith([self::ID, false])] // a double click
+    #[TestWith(['01jxs0000000000000000000bb', true])] // another person
+    public function test_two_edits_at_the_same_moment_make_one_change(string $otherEdit, bool $isRefused): void
     {
         $this->submit(3)->assertSessionHasNoErrors();
-        $old = Bill::sole();
+        $bill = Bill::sole();
+        $this->meanwhile(Product::class, function () use ($bill, $otherEdit) {
+            $first = Bill::find($bill->id);
+            $first->bill_details()->update(['quantity' => 5]);
+            DB::table('products')->where('id', $this->apple->id)->decrement('stock', 2);
+            $first->update(['paidAtSale' => $first->paidAtSaleCents() / 100, 'total' => $first->total / 3 * 5, 'editId' => $otherEdit]);
+            $first->payments()->create(['amount' => $first->balanceCents() / 100, 'method' => 'cash']);
+        });
 
-        $this->meanwhile(Product::class, fn () => $old->delete());
-        $this->submit(5, ['id' => $old->id])->assertSessionHasErrors('serverError')
-            ->assertRedirect(route('bill.index'));
+        $answer = $this->edit($bill->id, 5);
+        if ($isRefused)
+            $answer->assertSessionHasErrors('serverError')->assertRedirect(route('bill.index'));
+        else
+            $answer->assertSessionHasNoErrors()->assertRedirect(route('bill.create', ['saved' => $bill->id]));
+        $this->assertSame([95, 1], [$this->stock($this->apple), Bill::sole()->payments()->count()]);
+        $this->assertSame(0, Bill::sole()->balanceCents());
+    }
+
+    public function test_an_edit_of_a_bill_that_another_request_deleted_gets_a_message(): void
+    {
+        $this->submit(3)->assertSessionHasNoErrors();
+        $bill = Bill::sole();
+
+        $this->meanwhile(Product::class, fn () => $bill->delete());
+        $this->edit($bill->id, 5)->assertSessionHasErrors('serverError')->assertRedirect(route('bill.index'));
         // And when it was deleted before the request.
-        $this->submit(5, ['id' => $old->id, 'newId' => self::ID])->assertSessionHasErrors('serverError')
-            ->assertRedirect(route('bill.index'));
+        $this->edit($bill->id, 5)->assertSessionHasErrors('serverError')->assertRedirect(route('bill.index'));
 
         $this->assertSame(0, Bill::count());
         $this->assertSame(100, $this->stock($this->apple));

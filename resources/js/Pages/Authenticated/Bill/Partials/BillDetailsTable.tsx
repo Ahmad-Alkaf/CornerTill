@@ -1,5 +1,5 @@
-import { IBill } from "@/types";
-import { saleLineAmounts, saleUnitPrice } from "@/Utilities/saleValues";
+import { IReceipt } from "@/types";
+import { saleLineAmounts } from "@/Utilities/saleValues";
 import React, { useMemo } from "react";
 import BillDetailRow from "./BillDetailRow";
 import BillDetailNarrowItem from "./BillDetailNarrowItem";
@@ -23,22 +23,14 @@ function isTooWideForReceipt(columns: (number | null)[][]) {
   return total > 40;
 }
 
-export default function BillDetailsTable({ bill }: { bill: IBill }) {
+export default function BillDetailsTable({ bill }: { bill: IReceipt }) {
   const { t } = useTranslation();
-  const taxPercent = bill.taxPercent ?? bill.business?.taxPercent ?? 0;
   const amounts = useMemo(
-    () =>
-      saleLineAmounts(
-        bill.bill_details.map((d) => ({
-          price: saleUnitPrice(d),
-          quantity: d.quantity,
-        })),
-        taxPercent,
-      ),
-    [bill.bill_details, taxPercent],
+    () => saleLineAmounts(bill.bill_details, bill.taxPercent),
+    [bill.bill_details, bill.taxPercent],
   );
   const tooWide = isTooWideForReceipt([
-    bill.bill_details.map((d) => saleUnitPrice(d)),
+    bill.bill_details.map((d) => d.price),
     amounts.map((a) => a && a.subTotal),
     amounts.map((a) => a && a.tax),
     amounts.map((a) => a && a.total),
