@@ -51,5 +51,25 @@
     ["50%_off", "50%_off"],
     ["", ""],
     ["   ", ""]
+  ],
+  "searchComment": "A typed text, a name, and whether the search finds this name. The Bills page (App\\Models\\Bill::scopeOfCustomer) and the offers below the name field (matchingCustomers()) have the same rule.",
+  "search": [
+    ["أحمد الحسن", "أحمد عبد الله الحسن عمارة 12 شقة 304 خلف المخبز", true],
+    ["احمد 304", "أحمد عبد الله الحسن عمارة 12 شقة 304 خلف المخبز", true],
+    ["الحسن احمد", "أحمد عبد الله الحسن عمارة 12 شقة 304 خلف المخبز", true],
+    ["احمد عبدالله", "أحمد عبد الله الحسن عمارة 12 شقة 304 خلف المخبز", true],
+    ["أحمد حسين", "أحمد عبد الله الحسن عمارة 12 شقة 304 خلف المخبز", false],
+    ["omar al-saleh", "Omar Abdullah Al-Saleh building 12 flat 304 behind the bakery", true],
+    ["omar 304", "Omar Abdullah Al-Saleh building 12 flat 304 behind the bakery", true],
+    ["304 OMAR", "Omar Abdullah Al-Saleh building 12 flat 304 behind the bakery", true],
+    ["omar 305", "Omar Abdullah Al-Saleh building 12 flat 304 behind the bakery", false],
+    ["omar omar", "Omar Ali", true],
+    ["عبدالله", "عبد الله", true],
+    ["عبد الله", "عبدالله", true],
+    ["abdul rahman ali", "Abdulrahman Ali", true],
+    ["राजू", "राज", false],
+    ["Jose", "José", false],
+    ["% _", "50%_off", true],
+    ["- -", "Al-Ali", false]
   ]
 }

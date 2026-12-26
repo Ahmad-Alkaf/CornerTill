@@ -998,6 +998,7 @@
     "Your sign-in ended, so the name was not saved. Sign in, then enter it again.": "انتهت جلسة تسجيل الدخول، لذلك لم يُحفظ الاسم. سجّل الدخول، ثم أدخله مرة أخرى.",
     "show all bills of this customer": "عرض كل فواتير هذا العميل",
     "No unpaid bills for this customer.": "لا توجد فواتير غير مدفوعة لهذا العميل.",
+    "Type more letters to see the other names.": "اكتب حروفًا أكثر لترى الأسماء الأخرى.",
     "This text is in more than one name. Select a customer:": "هذا النص موجود في أكثر من اسم. اختر العميل:",
     "The payment is for the oldest bill first.": "تُسدَّد الفاتورة الأقدم أولًا.",
     "All bills of this customer are paid after this payment.": "بعد هذه الدفعة تصبح كل فواتير هذا العميل مدفوعة بالكامل.",

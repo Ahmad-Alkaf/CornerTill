@@ -82,6 +82,7 @@ export default function CustomerNameForm({
         }}
         withoutBill={bill.id}
         disabled={processing}
+        saveWithEnter
       />
       {shown !== "" && (
         <p className="ms-1 mt-1 text-sm text-gray-600">

@@ -225,6 +225,16 @@ class CustomerNameTest extends TestCase
         $this->assertSame(['سارة'], $this->namesOf('ساره'));
     }
 
+    /** The offers below the name field have the same rule (tests/js/customerName.test.mjs). */
+    public function test_the_search_finds_a_name_that_has_each_word(): void
+    {
+        foreach (json_decode(file_get_contents(base_path('tests/customer-names.json')), true)['search'] as [$text, $name, $isFound]) {
+            $bill = $this->sell(0, $name);
+            $this->assertSame($isFound ? [$name] : [], $this->namesOf($text), "{$text} in {$name}");
+            $bill->delete();
+        }
+    }
+
     /** Many people write these names with and without the space. */
     #[TestWith(['عبدالله', 'عبد الله'])]
     #[TestWith(['ابو بكر', 'أبوبكر'])]

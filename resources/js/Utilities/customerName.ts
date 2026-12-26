@@ -45,26 +45,25 @@ export function nameKey(name: string): string {
 }
 
 /**
- * The customers whose name has this text, those that start with it first. As the search of
- * the Bills page, this ignores the spaces: many people write عبد الله and عبدالله for one name.
- *
- * @param max the largest number of customers
+ * The customers whose name has each word of this text, in any sequence: many people leave out
+ * the name in the middle. Those that start with the text come first. The spaces of the name do
+ * not count, because عبد الله and عبدالله are often one name. The search of the Bills page has
+ * the same rule (App\Models\Bill::scopeOfCustomer).
  */
 export function matchingCustomers<T extends { name: string }>(
   customers: T[],
   text: string,
-  max: number,
 ): T[] {
-  const withoutSpaces = (name: string) => nameKey(name).replace(/ /g, "");
-  const key = withoutSpaces(text);
+  const withoutSpaces = (key: string) => key.replace(/ /g, "");
+  const words = nameKey(text).split(" ");
+  const key = words.join("");
   if (key === "") return [];
   const rank = ({ name }: T) => {
-    const other = withoutSpaces(name);
+    const other = withoutSpaces(nameKey(name));
     if (other === key) return 0;
     if (other.startsWith(key)) return 1;
-    return other.includes(key) ? 2 : 3;
+    if (other.includes(key)) return 2;
+    return words.every((word) => other.includes(word)) ? 3 : 4;
   };
-  return [0, 1, 2]
-    .flatMap((r) => customers.filter((c) => rank(c) === r))
-    .slice(0, max);
+  return [0, 1, 2, 3].flatMap((r) => customers.filter((c) => rank(c) === r));
 }

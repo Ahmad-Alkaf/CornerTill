@@ -27,6 +27,7 @@ export default function CustomerNameInput({
   disabled,
   autoFocus,
   inputRef,
+  saveWithEnter = false,
 }: {
   value: string;
   onChange: (name: string) => void;
@@ -36,6 +37,9 @@ export default function CustomerNameInput({
   disabled: boolean;
   autoFocus?: boolean;
   inputRef?: Ref<HTMLInputElement>;
+  /** Enter saves the form when the field offers no name. Not in a sale: there, "Done" on the
+   * keyboard of a phone must not save the sale with a part of the name. */
+  saveWithEnter?: boolean;
 }) {
   const { t } = useTranslation();
   const [customers, setCustomers] = useState<IDebtor[]>([]);
@@ -56,14 +60,33 @@ export default function CustomerNameInput({
 
   const key = nameKey(value);
   const same = customers.find((c) => key !== "" && nameKey(c.name) === key);
-  const others = isTyping
-    ? matchingCustomers(customers, value, MAX_CUSTOMERS + 1)
-        .filter((c) => c !== same)
-        .slice(0, MAX_CUSTOMERS)
+  const found = isTyping
+    ? matchingCustomers(customers, value).filter((c) => c !== same)
     : [];
+  const others = found.slice(0, MAX_CUSTOMERS);
 
-  /** The arrow keys go from the field to the names and back. */
-  function handleArrows(e: KeyboardEvent) {
+  //The keyboard of a phone leaves a small part of the page, with the field at its lower edge.
+  //The names must be visible there too, and also when the keyboard closes.
+  useEffect(() => {
+    if (others.length === 0) return;
+    const show = () => field.current?.scrollIntoView({ block: "nearest" });
+    show();
+    window.visualViewport?.addEventListener("resize", show);
+    return () => window.visualViewport?.removeEventListener("resize", show);
+  }, [others.length]);
+
+  /** Enter goes to the button that saves. The arrow keys go from the field to the names and back. */
+  function handleKeys(e: KeyboardEvent) {
+    if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+      if (saveWithEnter && others.length === 0) return;
+      e.preventDefault();
+      //This Enter only ends a word of a Chinese or Japanese keyboard (229: Safari).
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+      e.target.form
+        ?.querySelector<HTMLElement>("[type=submit]")
+        ?.focus({ preventScroll: others.length > 0 });
+      return;
+    }
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (!step || others.length === 0) return;
     e.preventDefault();
@@ -74,7 +97,7 @@ export default function CustomerNameInput({
   }
 
   return (
-    <div ref={field} onKeyDown={handleArrows} className={className}>
+    <div ref={field} onKeyDown={handleKeys} className={className}>
       <Input
         ref={inputRef}
         id="customer-name"
@@ -142,6 +165,12 @@ export default function CustomerNameInput({
               </button>
             </li>
           ))}
+          {found.length > others.length && (
+            <li className="px-3 py-2 text-sm text-gray-700">
+              <bdi dir="ltr">+{found.length - others.length}</bdi>{" "}
+              {t("Type more letters to see the other names.")}
+            </li>
+          )}
         </ul>
       )}
       <p id="customer-name-hint" className="ms-1 mt-1 text-sm text-gray-600">

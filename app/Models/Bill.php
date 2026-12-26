@@ -231,18 +231,22 @@ class Bill extends Model
     }
 
     /**
-     * The bills of the customers with this text in the name. The search ignores the spaces:
-     * many people write عبد الله and عبدالله for one name.
+     * The bills of the customers with each word of this text in the name, in any sequence: many
+     * people leave out the name in the middle. The search ignores the spaces of the name, because
+     * عبد الله and عبدالله are often one name.
      *
      * @param bool $exact only the customer with this name
      */
     public function scopeOfCustomer($query, string $name, bool $exact = false)
     {
         $key = CustomerName::key($name);
-        if ($exact || $key === '')
+        if ($exact || $key === '') {
             $query->where('bills.customerKey', $key);
-        else
-            $query->named()->whereRaw("INSTR(REPLACE(bills.customerKey, ' ', ''), ?) > 0", [str_replace(' ', '', $key)]);
+            return;
+        }
+        $query->named();
+        foreach (array_unique(explode(' ', $key)) as $word)
+            $query->whereRaw("INSTR(REPLACE(bills.customerKey, ' ', ''), ?) > 0", [$word]);
     }
 
     /** SQL for what the customer still owes. */
