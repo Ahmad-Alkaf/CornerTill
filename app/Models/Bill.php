@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /*       This is a Bill
 _________________________________________
@@ -145,6 +146,16 @@ class Bill extends Model
     {
         return $this->payments->when($method, fn ($payments) => $payments->where('method', $method))
             ->sum(fn (BillPayment $payment) => Money::cents($payment->amount));
+    }
+
+    /** Add a payment after the sale. $at: not today, but the date of an earlier payment. */
+    public function receive(float $amount, string $method, ?Carbon $at = null): void
+    {
+        $payment = $this->payments()->make(['amount' => $amount, 'method' => $method]);
+        if ($at)
+            $payment->created_at = $at;
+        $payment->save();
+        $this->unsetRelation('payments');
     }
 
     /**

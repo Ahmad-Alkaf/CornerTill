@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { keepCart } from "@/Utilities/keptCart";
 import ulid from "@/Utilities/ulid";
 import cartTotal, { cartKey } from "@/Utilities/cartTotal";
-import { paymentDifference } from "@/Utilities/billPayments";
+import { unpaidRest } from "@/Utilities/billPayments";
 import refreshCart from "@/Utilities/refreshCart";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 
@@ -32,13 +32,12 @@ export default function CheckoutModal({
   const businessId = page.auth.business.id;
   //The bill of the last sale can still be in the URL of this page.
   const lastBillId = page.createdUpdatedBillId;
-  /** The payments after the sale of the edited bill. */
-  const laterPayments = page.bill?.payments ?? [];
   const total = cartTotal(form.data.bill_details, taxPercent);
+  const isRest = unpaidRest(total, form.data.cashReceived, page.bill) > 0;
   const [showUnpaid, setShowUnpaid] = useState(false);
   useEffect(
     () => setShowUnpaid(false),
-    [isShow, form.data.cashReceived, form.data.payLater],
+    [isShow, form.data.cashReceived, form.data.rest],
   );
   function printBillIfApplicable(billId: string) {
     const isApplicable = JSON.parse(
@@ -61,13 +60,7 @@ export default function CheckoutModal({
     e.preventDefault();
 
     //A debt is a decision of the cashier, not a typing error.
-    const { cashReceived, payLater } = form.data;
-    if (
-      cashReceived !== null &&
-      !payLater &&
-      paymentDifference(total, cashReceived, laterPayments) < 0
-    )
-      return setShowUnpaid(true);
+    if (isRest && !form.data.rest) return setShowUnpaid(true);
 
     const notConfirmed = () =>
       alert(
@@ -109,7 +102,8 @@ export default function CheckoutModal({
         ({
           ...data,
           total,
-          payments: laterPayments.map(({ id }) => ({ id })),
+          payments: page.bill?.payments?.map(({ id }) => ({ id })),
+          rest: isRest && data.rest !== "sale" ? data.rest : null,
         }) as typeof data,
     );
     form.post(route(`bill.store`), {
@@ -181,7 +175,7 @@ export default function CheckoutModal({
         <form className="mt-3" onSubmit={handleSubmit}>
           <FormFields
             form={form}
-            laterPayments={laterPayments}
+            editedBill={page.bill}
             showUnpaid={showUnpaid}
           />
 

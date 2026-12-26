@@ -2,8 +2,10 @@
 
 namespace App\Http\Requests\Bill;
 
+use App\Models\BillPayment;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class StoreBillRequest extends FormRequest
 {
@@ -32,6 +34,8 @@ class StoreBillRequest extends FormRequest
             'total' => 'nullable|numeric',
             'payments' => 'nullable|array',
             'payments.*.id' => 'required|string',
+            // How the customer pays what an update leaves open: now (cash, digital), or later.
+            'rest' => ['nullable', Rule::in([...BillPayment::METHODS, 'later'])],
             'bill_details' => 'required|array|min:1',
             'bill_details.*.quantity' => 'required|integer|min:0|max:9999',
             // BillController::store finds the products and has a clear message for a missing one.

@@ -190,7 +190,9 @@ class BillController extends Controller
      * product changes. An update keeps the tax rate, the currency, the date of the
      * sale, and the unit price and name of each product that was already in the
      * bill. Only a product that the update adds takes its current values. The payments
-     * after the sale move to the new bill.
+     * after the sale move to the new bill. When the total goes up, `rest` tells how the
+     * customer pays what is open: money received now is a payment of today, and not of
+     * the day of the sale.
      *
      * The page makes the ID of the new bill (`newId`) and sends the same ID when the
      * cashier submits the same cart again, for example after a lost answer. Then the
@@ -250,8 +252,15 @@ class BillController extends Controller
             if ($oldBill && !($this->lockBill($oldBill) && $this->hasPayments($oldBill, $validated)))
                 return null;
 
+            $rest = $oldBill ? $validated['rest'] ?? null : null;
+            $cash = $validated['cashReceived'] ?? null;
+            // Paid digitally means paid in full. When the rest of such a bill has another date or
+            // method, the digital payment at the sale gets its own row.
+            $digitalAtSale = $rest !== null && $cash === null && $oldBill->cashReceived === null && $oldBill->saleTotal() < $total
+                ? $oldBill->saleTotal() : null;
+
             $bill = new Bill([
-                'cashReceived' => $validated['cashReceived'] ?? null,
+                'cashReceived' => $digitalAtSale === null ? $cash : 0,
                 'taxPercent' => $taxPercent,
                 'currency' => $oldBill?->currency ?? $business->currency,
                 'total' => $total,
@@ -267,7 +276,11 @@ class BillController extends Controller
 
             if ($oldBill) {
                 BillPayment::where('bill_id', $oldBill->id)->update(['bill_id' => $bill->id]);
+                if ($digitalAtSale !== null)
+                    $bill->receive($digitalAtSale, 'digital', $bill->created_at);
                 $bill->giveBackOverpayment();
+                if (in_array($rest, BillPayment::METHODS) && $bill->owedCents() > 0)
+                    $bill->receive($bill->owedCents() / 100, $rest);
                 // Deleting the old bill gives its quantities back to the stock (BillObserver).
                 $oldBill->delete();
             }
@@ -335,9 +348,8 @@ class BillController extends Controller
         $isUpdate = isset($validated['id']);
         $quantities = fn ($lines) => collect($lines)->groupBy('product_id')
             ->map(fn ($sameProduct) => (int) $sameProduct->sum('quantity'))->sortKeys()->all();
-        $cash = fn ($amount) => $amount === null ? null : round((float) $amount, 2);
         $sameItems = $quantities($bill->bill_details) === $quantities($validated['bill_details']);
-        $samePayment = $cash($bill->cashReceived) === $cash($validated['cashReceived'] ?? null);
+        $samePayment = $this->hasSamePayment($bill, $validated);
         // The changes of an edited bill are in the saved bill.
         if ($isUpdate && $sameItems && $samePayment)
             return $this->answerWithBill($bill, true);
@@ -355,6 +367,23 @@ class BillController extends Controller
         ]);
         // The edit page of the old bill does not exist any more.
         throw $isUpdate ? $answer->redirectTo(route('bill.index')) : $answer;
+    }
+
+    /** The saved bill has the payment that the page sends again. */
+    private function hasSamePayment(Bill $bill, array $validated): bool
+    {
+        $rest = isset($validated['id']) ? $validated['rest'] ?? null : null;
+        // With a rest, the digital payment at the sale has its own row (see store()).
+        $sent = $validated['cashReceived'] ?? ($rest === null ? null : 0);
+        $cents = fn ($amount) => $amount === null ? null : Money::cents($amount);
+        if ($cents($bill->cashReceived) !== $cents($sent))
+            return false;
+
+        return match ($rest) {
+            null => true,
+            'later' => $bill->owedCents() > 0,
+            default => $bill->owedCents() === 0 && $bill->payments->last()?->method === $rest,
+        };
     }
 
     /** The bill to edit does not exist any more: an update replaces a bill, or it was deleted. */

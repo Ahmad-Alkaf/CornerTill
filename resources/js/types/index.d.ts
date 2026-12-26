@@ -75,8 +75,10 @@ export interface ICreateBill {
    * payment window keeps the payment that was submitted. */
   submittedCart?: string;
   cashReceived: number | null;
-  /** The cashier selected "Customer pays later": the cash can be less than the total. */
-  payLater?: boolean;
+  /** How the customer pays the part of the total that is not paid (unpaidRest()). A new
+   * bill: "later" or null. An edited bill also: now, or already at the sale (only for a
+   * bill that was paid digitally). Undefined: the payment window did not open yet. */
+  rest?: IPaymentMethod | "later" | "sale" | null;
   bill_details: ICreateBillDetail[];
 }
 

@@ -1,4 +1,4 @@
-import type { IBillPayment } from "@/types";
+import type { IBill, IBillPayment } from "@/types";
 
 /*
  * What a customer paid and still owes. All sums are in cents, as on the server
@@ -51,6 +51,27 @@ export function paymentDifference(
     inCents(cashReceived),
   );
   return (paid - inCents(total)) / 100;
+}
+
+/**
+ * The payment window: the part of the total that is not paid. A digital payment pays a
+ * new bill in full. On an edited bill it paid the total of that sale.
+ *
+ * @param cashReceived null: paid digitally
+ * @param editedBill the bill before the edit
+ */
+export function unpaidRest(
+  total: number,
+  cashReceived: number | null,
+  editedBill?: Pick<IBill, "cashReceived" | "total" | "payments"> | null,
+): number {
+  if (cashReceived !== null)
+    return Math.max(
+      0,
+      -paymentDifference(total, cashReceived, editedBill?.payments),
+    );
+  if (!editedBill || editedBill.cashReceived !== null) return 0;
+  return Math.max(0, inCents(total) - inCents(editedBill.total ?? total)) / 100;
 }
 
 /** Not a payment before money was given back: that amount was calculated with it. */

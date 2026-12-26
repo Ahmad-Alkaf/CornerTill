@@ -3,25 +3,28 @@ import Input from "@/Components/Inputs/Input";
 import TotalInfo from "@/Pages/Authenticated/Checkout/Partials/RightSide/Partials/TotalInfo";
 import Num from "@/Utilities/Num";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
-import { IBill, IBillPayment, ICreateBill } from "@/types";
+import { IBill, ICreateBill } from "@/types";
 import cartTotal, { cartKey } from "@/Utilities/cartTotal";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
-import { paymentDifference } from "@/Utilities/billPayments";
+import { paymentDifference, unpaidRest } from "@/Utilities/billPayments";
+import RestOptions from "./RestOptions";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 export default function FormFields({
   form,
-  laterPayments,
+  editedBill,
   showUnpaid,
 }: {
   form: UseBetterForm<ICreateBill | IBill>;
-  /** The payments after the sale of an edited bill. */
-  laterPayments: IBillPayment[];
-  /** The cashier submitted less than the total, and "Customer pays later" is not selected. */
+  /** The bill before the edit. Null for a new bill. */
+  editedBill?: IBill | null;
+  /** The cashier submitted less than the total, and did not select how the rest is paid. */
   showUnpaid: boolean;
 }) {
-  const isEdit = (form.data as Partial<IBill>).id !== undefined;
+  const isEdit = !!editedBill;
+  /** The payments after the sale. */
+  const laterPayments = editedBill?.payments ?? [];
   const taxPercent = useSaleTaxPercent(form.data);
   //An edited bill keeps its payment. So does a cart that was submitted and comes
   //back (Cancel, a lost connection, a reload): the server can have saved it, and
@@ -37,14 +40,13 @@ export default function FormFields({
 
   const total = cartTotal(form.data.bill_details, taxPercent);
   const paidLater = paymentDifference(0, 0, laterPayments);
-  /** The cash that pays the bill in full. */
-  const fullCash = Math.max(0, -paymentDifference(total, 0, laterPayments));
-  const payLater = form.data.payLater ?? false;
   const difference = paymentDifference(
     total,
     form.data.cashReceived ?? 0,
     laterPayments,
   );
+  const rest = unpaidRest(total, form.data.cashReceived, editedBill);
+  const payLater = form.data.rest === "later";
 
   const cashReceivedRef = useAutoSelectRef();
   const focusCash = () =>
@@ -56,21 +58,25 @@ export default function FormFields({
   useEffect(() => {
     if (!keepPayment) {
       form.setData("cashReceived", total);
-      form.setData("payLater", false);
-    } else if (form.data.payLater === undefined) {
+      form.setData("rest", null);
+    } else if (form.data.rest === undefined) {
       //The edited bill had a debt: the customer still pays later.
-      const { total: saleTotal, cashReceived } = form.data as IBill;
-      form.setData(
-        "payLater",
-        cashReceived !== null &&
-          paymentDifference(saleTotal ?? total, cashReceived, laterPayments) <
-            0,
-      );
+      const hadDebt =
+        editedBill &&
+        unpaidRest(
+          editedBill.total ?? total,
+          editedBill.cashReceived,
+          editedBill,
+        ) > 0;
+      form.setData("rest", hadDebt ? "later" : null);
     }
   }, []);
 
   useEffect(() => {
-    if (showUnpaid) document.getElementById("payLater")?.focus();
+    if (showUnpaid)
+      document
+        .querySelector<HTMLInputElement>("#payLater, [name=rest]")
+        ?.focus();
   }, [showUnpaid]);
 
   const { t } = useTranslation();
@@ -86,11 +92,7 @@ export default function FormFields({
         )}
         <Input
           ref={cashReceivedRef}
-          label={t(
-            laterPayments.length > 0
-              ? "Cash Received at the sale"
-              : "Cash Received",
-          )}
+          label={t(isEdit ? "Cash Received at the sale" : "Cash Received")}
           id="cash-received"
           name="cashReceived"
           type="number"
@@ -116,17 +118,21 @@ export default function FormFields({
           hint={
             <span
               id="cash-result"
-              style={{ visibility: !isDigitalPayment ? "visible" : "hidden" }}
+              style={{
+                visibility: isDigitalPayment && !rest ? "hidden" : "visible",
+              }}
               className={
                 "ms-1 text-lg " +
-                (difference < 0
-                  ? payLater
+                (rest === 0 || form.data.rest === "sale"
+                  ? "text-gray-700"
+                  : payLater
                     ? "text-secondary-800"
-                    : "text-danger-700"
-                  : "text-gray-700")
+                    : form.data.rest
+                      ? "text-primary-700"
+                      : "text-danger-700")
               }
             >
-              {difference >= 0 ? (
+              {rest === 0 ? (
                 <>
                   {laterPayments.length > 0 && difference > 0
                     ? t("Give back to the customer")
@@ -137,15 +143,19 @@ export default function FormFields({
                     amount={difference}
                   />
                 </>
-              ) : payLater ? (
-                <>
-                  {t("Customer owes")}:&nbsp;
-                  <Num className="font-semibold" amount={-difference} />
-                </>
               ) : (
                 <>
-                  {t("Not paid")}:&nbsp;
-                  <Num className="font-semibold" amount={-difference} />
+                  {t(
+                    payLater
+                      ? "Customer owes"
+                      : form.data.rest === "sale"
+                        ? "Paid at the sale"
+                        : form.data.rest
+                          ? "Receive now"
+                          : "Not paid",
+                  )}
+                  :&nbsp;
+                  <Num className="font-semibold" amount={rest} />
                 </>
               )}
             </span>
@@ -158,7 +168,9 @@ export default function FormFields({
             <Checkbox
               label={
                 <span className="text-lg text-gray-600">
-                  {t("Digital payment")}
+                  {t(
+                    isEdit ? "Digital payment at the sale" : "Digital payment",
+                  )}
                 </span>
               }
               name="isDigitalPayment"
@@ -168,42 +180,53 @@ export default function FormFields({
               onChange={() => {
                 if (isDigitalPayment) focusCash();
                 form.setData("cashReceived", isDigitalPayment ? total : null);
-                form.setData("payLater", false);
+                form.setData("rest", null);
                 setDigitalPayment(!isDigitalPayment);
               }}
               errorMsg=""
             />
           )}
-          <Checkbox
-            label={
-              <span className="text-lg text-gray-600">
-                {t("Customer pays later")}
-              </span>
-            }
-            id="payLater"
-            name="payLater"
-            className="h-5 w-5"
-            checked={payLater}
-            disabled={form.processing}
-            aria-describedby="pay-later-message"
-            onChange={() => {
-              //Select it: nothing is paid now, or the part that the cashier typed.
-              if (payLater) form.setData("cashReceived", fullCash);
-              else if (isDigitalPayment || difference >= 0)
-                form.setData("cashReceived", 0);
-              setDigitalPayment(false);
-              form.setData("payLater", !payLater);
-              focusCash();
-            }}
-            errorMsg=""
-          />
+          {!isEdit && (
+            <Checkbox
+              label={
+                <span className="text-lg text-gray-600">
+                  {t("Customer pays later")}
+                </span>
+              }
+              id="payLater"
+              name="payLater"
+              className="h-5 w-5"
+              checked={payLater}
+              disabled={form.processing}
+              aria-describedby="rest-message"
+              onChange={() => {
+                //Select it: nothing is paid now, or the part that the cashier typed.
+                if (payLater) form.setData("cashReceived", total);
+                else if (isDigitalPayment || difference >= 0)
+                  form.setData("cashReceived", 0);
+                setDigitalPayment(false);
+                form.setData("rest", payLater ? null : "later");
+                focusCash();
+              }}
+              errorMsg=""
+            />
+          )}
         </div>
-        <p id="pay-later-message" role="alert" className="ms-1 text-danger-700">
+        {isEdit && rest > 0 && (
+          <RestOptions
+            value={form.data.rest ?? null}
+            //The cash at the sale has its own field.
+            withSale={isDigitalPayment}
+            disabled={form.processing}
+            onChange={(value) => form.setData("rest", value)}
+          />
+        )}
+        <p id="rest-message" role="alert" className="ms-1 text-danger-700">
           {showUnpaid &&
-            difference < 0 &&
-            !payLater &&
             t(
-              "The cash is less than the total. Correct it, or select “Customer pays later”.",
+              isEdit
+                ? "The bill is not paid in full. Select when the customer pays the rest."
+                : "The cash is less than the total. Correct it, or select “Customer pays later”.",
             )}
         </p>
       </div>

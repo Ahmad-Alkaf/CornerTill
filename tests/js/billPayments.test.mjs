@@ -14,7 +14,7 @@ async function load(name) {
   });
   return import("data:text/javascript," + encodeURIComponent(outputText));
 }
-const { canRemovePayment, paymentDifference, paymentState } =
+const { canRemovePayment, paymentDifference, paymentState, unpaidRest } =
   await load("billPayments");
 const { saleTotals } = await load("saleValues");
 
@@ -60,6 +60,27 @@ test("the payment window: change, debt, and money to give back", () => {
   assert.equal(paymentDifference(0.3, 0.1, pay(0.1, 0.1)), 0);
   assert.equal(paymentDifference(32, 100, pay(120, 100)), 288);
   assert.ok(!Object.is(paymentDifference(5, 5), -0));
+});
+
+test("the payment window: the part that is not paid", () => {
+  const bill = (total, cashReceived, payments = []) => ({
+    total, cashReceived, payments,
+  });
+  // A new bill (the page has null as the edited bill).
+  assert.equal(unpaidRest(44, 44, null), 0);
+  assert.equal(unpaidRest(44, 50, null), 0);
+  assert.equal(unpaidRest(44, 10, null), 34);
+  assert.equal(unpaidRest(44, null, null), 0);
+  // One more item on an edited bill: 44 to 59.
+  assert.equal(unpaidRest(59, 44, bill(44, 44)), 15);
+  assert.equal(unpaidRest(59, 4, bill(44, 4, pay(40))), 15);
+  assert.equal(unpaidRest(59, 59, bill(44, 44)), 0);
+  // It was paid digitally: 44. Not when the cashier selects "Digital payment" now.
+  assert.equal(unpaidRest(59, null, bill(44, null)), 15);
+  assert.equal(unpaidRest(59, null, bill(44, 44)), 0);
+  // A smaller bill has no rest.
+  assert.equal(unpaidRest(29, null, bill(44, null)), 0);
+  assert.equal(unpaidRest(29, 4, bill(44, 4, pay(40))), 0);
 });
 
 test("a payment before money was given back cannot be removed", () => {
