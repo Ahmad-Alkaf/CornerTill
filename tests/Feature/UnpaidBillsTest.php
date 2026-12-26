@@ -85,6 +85,16 @@ class UnpaidBillsTest extends TestCase
         return Bill::findOrFail(session('createdUpdatedBillId'));
     }
 
+    /** The request of the edit page of the bill, as it is now. */
+    private function edit(Bill $bill, int $quantity, array $more = []): TestResponse
+    {
+        $bill->refresh();
+        return $this->submit(null, $quantity, $more + [
+            'id' => $bill->id, 'newId' => strtolower((string) Str::ulid()), 'lastEditId' => $bill->editId,
+            'payments' => $bill->payments->map->only('id')->all(), 'total' => $quantity * $this->rice->price,
+        ]);
+    }
+
     private function pay(Bill $bill, float $amount, float $owed, array $more = []): TestResponse
     {
         return $this->from(route('bill.index'))->post(route('bill.payment.store', $bill), $more + [
@@ -279,14 +289,15 @@ class UnpaidBillsTest extends TestCase
         $this->assertSame(0, BillPayment::count());
     }
 
-    public function test_a_payment_for_a_bill_that_was_edited_or_deleted_gets_a_message(): void
+    /** The page shows the debt before the edit. */
+    public function test_a_payment_for_a_bill_that_was_edited_is_not_saved_with_the_old_debt(): void
     {
         $bill = $this->sell(100);
-        $this->submit(100, 9, ['id' => $bill->id])->assertSessionHasNoErrors();
+        $this->edit($bill, 9, ['rest' => 'later'])->assertSessionHasNoErrors();
 
-        $this->pay($bill, 220, 220)->assertRedirect(route('bill.index'))->assertStatus(303)
-            ->assertSessionHas('error', 'This bill was changed or deleted in another window. Open it again on the Bills page.');
+        $this->pay($bill, 220, 220)->assertSessionHasErrors(['amount' => 'This bill changed in another window. The customer owes 188 now. Save again only if this is new money.']);
         $this->assertSame(0, BillPayment::count());
+        $this->pay($bill, 188, 188)->assertSessionHasNoErrors();
     }
 
     public function test_who_can_receive_and_remove_a_payment(): void
@@ -327,103 +338,173 @@ class UnpaidBillsTest extends TestCase
         $this->from(route('bill.show', $bill))->delete($url)->assertStatus(303)->assertRedirect(route('bill.show', $bill));
     }
 
-    public function test_an_edit_keeps_the_later_payments(): void
+    /**
+     * The money of a sale never changes: an edit adds one payment of today, and the dashboard,
+     * the debt, and the receipt show the money that really moved. The sale is 320 (10 items).
+     *
+     * @param array $later the payments before the edit: [amount, method]
+     */
+    #[DataProvider('sales')]
+    public function test_the_money_of_an_edited_bill(?float $cash, array $later = []): void
     {
-        $old = $this->sell(100);
-        $this->pay($old, 120, 220);
-        $this->pay($old, 50, 100, ['method' => 'digital']);
-        $payments = fn (Bill $bill) => $bill->payments()->get()->map->only('id', 'amount', 'method')->all();
-        $before = $payments($old);
+        foreach ([11, 9, 2] as $quantity) foreach ([0, 3] as $days) foreach (['cash', 'digital', 'later'] as $rest) {
+            $this->travelTo('2026-06-17 10:00:00');
+            $bill = $this->sell($cash);
+            // What really moved: [date, method, amount].
+            $moved = [['2026-06-17', $cash === null ? 'digital' : 'cash', (float) min($cash ?? 320, 320)]];
+            foreach ($later as [$amount, $method]) {
+                $this->travel(5)->minutes();
+                $this->pay($bill, $amount, $this->owed($bill), ['method' => $method])->assertSessionHasNoErrors();
+                $moved[] = ['2026-06-17', $method, (float) $amount];
+            }
 
-        $this->get(route('bill.edit', $old))->assertInertia(fn (Assert $page) => $page->has('bill.payments', 2)->etc());
-        // One more item: 352.
-        $this->submit(100, 11, ['id' => $old->id, 'payments' => $before])->assertSessionHasNoErrors();
+            // Two edits: the second one brings the first items back.
+            foreach ([$quantity, 10] as $newQuantity) {
+                $this->travel($days)->days();
+                $this->travel(5)->minutes();
+                $difference = $newQuantity * 32 - array_sum(array_column($moved, 2));
+                // Money that the shop gives back moves now.
+                $how = $difference < 0 && $rest === 'later' ? 'cash' : $rest;
+                $this->edit($bill, $newQuantity, ['rest' => $difference == 0 ? null : $how])->assertSessionHasNoErrors();
+                if ($how !== 'later' && $difference != 0)
+                    $moved[] = [now()->toDateString(), $how, (float) $difference];
 
-        $new = Bill::sole();
-        $this->assertNotSame($old->id, $new->id);
-        $this->assertSame($before, $payments($new));
-        $this->assertSame(82.0, $this->owed($new));
+                $case = "$newQuantity items after $days days, $rest";
+                $bill->refresh();
+                $this->assertSame($moved, [
+                    ['2026-06-17', $bill->cashReceived === null ? 'digital' : 'cash', (float) ($bill->paidAtSaleCents() / 100)],
+                    ...$bill->payments->map(fn (BillPayment $p) => [$p->created_at->toDateString(), $p->method, $p->amount])->all(),
+                ], $case);
+                $owed = $how === 'later' ? (float) $difference : 0.0;
+                $this->assertSame($owed, $this->owed($bill), $case);
+                $this->assertSame($owed > 0 ? [$bill->id] : [], $this->unpaid()[0], $case);
+                $this->assertEquals($owed, $this->unpaid()[1]['amounts'][0]['amount'] ?? 0, $case);
+
+                $today = fn (string $method) => array_sum(array_column(array_filter($moved,
+                    fn ($m) => $m[0] === now()->toDateString() && $m[1] === $method), 2));
+                if ($credit = $this->dashboardCards()['credit'])
+                    $this->assertEquals(['cash' => $today('cash'), 'digital' => $today('digital')], $credit['receivedToday'], $case);
+                else // Only a bill whose money did not move after the sale.
+                    $this->assertSame([1, 0.0], [count($moved), $owed], $case);
+
+                // The page data of the receipt.
+                $receipt = $this->get(route('bill.show', $bill))->viewData('page')['props']['bill'];
+                $this->assertEquals(array_column($moved, 2), [$receipt['paidAtSale'], ...collect($receipt['payments'])->pluck('amount')], $case);
+            }
+            $bill->delete();
+        }
     }
 
-    /** One more item (32) on a bill of an earlier day, and the money for it comes in today. */
-    #[DataProvider('rests')]
-    public function test_the_rest_of_an_edited_bill_counts_for_the_day_when_it_is_paid(?float $cash, float $paidLater, string $rest, float $owed, array $payments): void
-    {
-        $old = $this->sell($cash);
-        if ($paidLater)
-            $this->pay($old, $paidLater, 320 - $cash)->assertSessionHasNoErrors();
-        $this->travelTo('2026-06-20 10:00:00');
-        $edit = ['id' => $old->id, 'newId' => '01jxs0000000000000000000aa', 'total' => 352, 'rest' => $rest,
-            'payments' => $old->payments()->get(['id'])->toArray()];
-
-        // The second request: the answer of the first one was lost.
-        foreach ([1, 2] as $try)
-            $this->submit($cash, 11, $edit)->assertRedirect(route('bill.create', ['saved' => $edit['newId']]));
-
-        $new = Bill::sole();
-        $this->assertSame('2026-06-17 10:00:00', $new->created_at->toDateTimeString());
-        $this->assertSame($payments, $new->payments->map(fn (BillPayment $p) => [$p->created_at->toDateString(), $p->amount, $p->method])->all());
-        $this->assertSame($owed, $this->owed($new));
-        $cards = $this->dashboardCards();
-        $this->assertEquals($rest === 'later' ? 0 : $owed + 352 - 320 + (320 - $cash - $paidLater) * ($cash !== null), array_sum($cards['credit']['receivedToday']));
-
-        // The cashier changed the answer before the second try: not a silent success.
-        $this->submit($cash, 11, ['rest' => $rest === 'later' ? 'cash' : 'later'] + $edit)->assertSessionHasErrors('serverError');
-        $this->assertSame($owed, $this->owed($new));
-    }
-
-    public static function rests(): array
+    public static function sales(): array
     {
         return [
-            'paid at the sale, the rest now in cash' => [320, 0, 'cash', 0.0, [['2026-06-20', 32.0, 'cash']]],
-            'with a later payment, all of the rest now' => [100, 120, 'digital', 0.0, [['2026-06-17', 120.0, 'cash'], ['2026-06-20', 132.0, 'digital']]],
-            'the rest later' => [320, 0, 'later', 32.0, []],
-            // A bill with no cash amount is paid in full, so the digital payment gets its own row.
-            'paid digitally, the rest now in cash' => [null, 0, 'cash', 0.0, [['2026-06-17', 320.0, 'digital'], ['2026-06-20', 32.0, 'cash']]],
-            'paid digitally, the rest later' => [null, 0, 'later', 32.0, [['2026-06-17', 320.0, 'digital']]],
+            'exact cash' => [320],
+            'digital' => [null],
+            'a large note' => [500],
+            'a part' => [100],
+            'a part, one later payment' => [100, [[50, 'cash']]],
+            'a part, two later payments' => [100, [[50, 'cash'], [70, 'digital']]],
+            'a part, paid later' => [100, [[220, 'digital']]],
+            'nothing' => [0],
+            'nothing, one later payment' => [0, [[120, 'digital']]],
+            'nothing, paid later in two payments' => [0, [[200, 'cash'], [120, 'digital']]],
         ];
     }
 
-    public function test_there_is_no_rest_when_the_payment_covers_the_total(): void
+    public function test_an_edit_keeps_the_bill_its_number_and_its_link(): void
     {
-        foreach ([[320, 10, 320], [null, 9, null], [320, 11, 352]] as [$cash, $quantity, $newCash]) {
-            $bill = $this->sell($cash);
-            $this->submit($newCash, $quantity, ['id' => $bill->id, 'rest' => 'cash'])->assertSessionHasNoErrors();
-            $new = Bill::sole();
-            $this->assertSame([$newCash === null ? null : (float) $newCash, 0], [$new->cashReceived, BillPayment::count()]);
-            $new->delete();
-        }
-        // A new bill has no rest that is paid now: only the edit window has this choice.
-        $this->submit(100, 10, ['rest' => 'cash'])->assertSessionHasNoErrors();
-        $this->assertSame(220.0, $this->owed(Bill::sole()));
-        $this->submit(100, 10, ['rest' => 'gold'])->assertSessionHasErrors('rest');
+        $bread = $this->product('Bread', 5);
+        $bill = $this->signInAs($this->cashier)->sell(500);
+        $this->travelTo('2026-06-20 09:00:00');
+
+        // The owner removes 4 items and adds another product.
+        $this->signInAs($this->owner)->get(route('bill.edit', $bill))
+            ->assertInertia(fn (Assert $page) => $page->where('bill.id', $bill->id)->where('bill.editId', null)->has('bill.payments', 0)->etc());
+        $this->edit($bill, 6, ['rest' => 'cash', 'total' => 197, 'bill_details' => [
+            ['product_id' => $this->rice->id, 'quantity' => 6], ['product_id' => $bread->id, 'quantity' => 1],
+        ]])->assertSessionHasNoErrors()->assertSessionHas('success', 'Successfully updated')
+            ->assertRedirect(route('bill.create', ['saved' => $bill->id]));
+
+        $edited = Bill::sole();
+        $this->assertSame([$bill->id, $this->cashier->id, '2026-06-17 10:00:00', 500.0, 197.0],
+            [$edited->id, $edited->createdBy_id, $edited->created_at->toDateTimeString(), $edited->cashReceived, $edited->total]);
+        $this->assertSame([94, 99], [$this->rice->fresh()->stock, $bread->fresh()->stock]);
+        // The customer opens the link on the old paper.
+        auth()->logout();
+        $this->get(route('bill.show', $bill->id))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('bill.bill_details', 2)->where('bill.changed_at', '2026-06-20T09:00:00.000000Z')->where('bill.cashier', $this->cashier->name)
+            ->where('bill.payments.0.amount', -123)->etc());
     }
 
-    #[DataProvider('smallerBills')]
-    public function test_a_smaller_bill_after_an_edit_gives_money_back(int $quantity, array $expectedBack, float $owed): void
+    public function test_the_page_must_say_how_the_difference_moves(): void
     {
-        $old = $this->sell(100);
-        $this->pay($old, 120, 220);
-        $this->pay($old, 100, 100, ['method' => 'digital']);
-        $this->travelTo('2026-06-18 10:00:00');
+        $bill = $this->sell(320);
+        foreach ([[11, null], [9, null], [9, 'later']] as [$quantity, $rest])
+            $this->edit($bill, $quantity, ['rest' => $rest])->assertSessionHasErrors(['serverError' => 'The total changed. Select how the difference is paid.']);
+        $this->edit($bill, 11, ['rest' => 'gold'])->assertSessionHasErrors('rest');
 
-        $this->submit(100, $quantity, ['id' => $old->id, 'payments' => $old->payments()->get(['id'])->toArray()])->assertSessionHasNoErrors();
-
-        $new = Bill::sole();
-        $back = $new->payments()->where('amount', '<', 0)->pluck('amount', 'method')->all();
-        $this->assertEquals($expectedBack, $back);
-        $this->assertSame($owed, $this->owed($new));
-        // Another edit with the first items: the customer owes the money again that the shop gave back.
-        $this->submit(100, 10, ['id' => $new->id, 'payments' => $new->payments()->get(['id'])->toArray()])->assertSessionHasNoErrors();
-        $this->assertSame((float) -array_sum($expectedBack), $this->owed(Bill::sole()));
+        $this->assertSame([320.0, null, 90], [$bill->fresh()->total, $bill->fresh()->editId, $this->rice->fresh()->stock]);
     }
 
-    public static function smallerBills(): array
+    /** Another item at the same price: no money moves, and a shop without a debt keeps its dashboard. */
+    public function test_an_edit_with_the_same_total_moves_no_money(): void
+    {
+        $bill = $this->sell(500);
+        $other = $this->product('Beans', 32);
+
+        $this->edit($bill, 9, ['total' => 320, 'bill_details' => [
+            ['product_id' => $this->rice->id, 'quantity' => 9], ['product_id' => $other->id, 'quantity' => 1],
+        ]])->assertSessionHasNoErrors();
+
+        $this->assertSame([500.0, 320.0, 0], [$bill->fresh()->cashReceived, $bill->fresh()->paidAtSale, BillPayment::count()]);
+        $this->assertNull($this->dashboardCards()['credit']);
+    }
+
+    /** The payment at the sale was entered wrong: the bill changes, and no money moves today. */
+    #[DataProvider('corrections')]
+    public function test_a_wrong_payment_at_the_sale_can_be_corrected(?float $cash, int $quantity, array $salePayment, ?string $rest, array $bill, float $owed): void
+    {
+        $old = $this->sell($cash);
+        $this->travelTo('2026-06-20 10:00:00');
+
+        $edit = ['salePayment' => $salePayment, 'rest' => $rest, 'newId' => '01jxs0000000000000000000aa'];
+        $first = $edit + ['lastEditId' => null];
+        foreach ([1, 2] as $try) // the second one after a lost answer
+            $this->edit($old, $quantity, $first)->assertSessionHasNoErrors();
+
+        $new = $old->fresh();
+        $this->assertSame($bill, [$new->cashReceived, $new->paidAtSale]);
+        $this->assertSame([$owed, 0], [$this->owed($new), BillPayment::count()]);
+        // The cashier corrected the amount again before the second try: not a silent success.
+        $this->edit($old, $quantity, ['salePayment' => ['amount' => 1, 'method' => 'cash']] + $first)->assertSessionHasErrors('serverError');
+    }
+
+    public static function corrections(): array
     {
         return [
-            'one item back' => [9, ['digital' => -32], 0.0],
-            'more than the last payment' => [5, ['digital' => -100, 'cash' => -60], 0.0],
-            'below the cash at the sale' => [1, ['digital' => -100, 'cash' => -120], 0.0],
+            'it was digital, not cash' => [320, 10, ['amount' => 320, 'method' => 'digital'], null, [null, 320.0], 0.0],
+            'it was cash, not digital' => [null, 10, ['amount' => 320, 'method' => 'cash'], null, [320.0, 320.0], 0.0],
+            'an item was forgotten, and the customer paid it' => [320, 11, ['amount' => 352, 'method' => 'cash'], null, [352.0, 352.0], 0.0],
+            'a part, not all' => [320, 10, ['amount' => 100, 'method' => 'digital'], 'later', [null, 100.0], 220.0],
+            'nothing wrong: the bill keeps the note' => [500, 10, ['amount' => 320, 'method' => 'cash'], null, [500.0, 320.0], 0.0],
+        ];
+    }
+
+    #[DataProvider('wrongCorrections')]
+    public function test_a_wrong_correction_is_refused(array $salePayment, string $field): void
+    {
+        $bill = $this->sell(320);
+        $this->edit($bill, 10, ['salePayment' => $salePayment])->assertSessionHasErrors($field);
+        $this->assertNull($bill->fresh()->paidAtSale);
+    }
+
+    public static function wrongCorrections(): array
+    {
+        return [
+            'below zero' => [['amount' => -1, 'method' => 'cash'], 'salePayment.amount'],
+            'a scanned barcode' => [['amount' => 6281006470101, 'method' => 'cash'], 'salePayment.amount'],
+            'no amount' => [['method' => 'cash'], 'salePayment.amount'],
+            'no method' => [['amount' => 1], 'salePayment.method'],
         ];
     }
 
@@ -435,7 +516,7 @@ class UnpaidBillsTest extends TestCase
         $old = $this->sell(100);
         $this->pay($old, 220, 220);
         $this->travel($minutes)->minutes();
-        $this->submit(100, 5, ['id' => $old->id, 'payments' => $old->payments()->get(['id'])->toArray()]);
+        $this->edit($old, 5, ['rest' => 'cash'])->assertSessionHasNoErrors();
         $new = Bill::sole();
 
         foreach ($new->payments as $payment)
@@ -443,17 +524,25 @@ class UnpaidBillsTest extends TestCase
         $this->assertSame([220.0, -160.0], $new->payments()->pluck('amount')->all());
     }
 
-    public function test_an_edit_that_does_not_know_a_payment_is_refused(): void
+    /** Another window opened the edit page before the payment, the other edit, or the new version of the app. */
+    public function test_an_edit_that_does_not_know_the_bill_as_it_is_gets_a_message(): void
     {
         $bill = $this->sell(100);
-        $this->pay($bill, 220, 220); // after another window opened the edit page
+        $this->pay($bill, 220, 220);
+        $message = 'This bill was changed or deleted in another window. Open it again on the Bills page.';
+        $refused = fn (array $more) => $this->edit($bill, 9, $more + ['rest' => 'cash'])->assertRedirect(route('bill.index'))
+            ->assertSessionHasErrors(['serverError' => $message]);
 
-        $this->submit(320, 10, ['id' => $bill->id])->assertSessionHasErrors('serverError')->assertRedirect(route('bill.index'));
-        // Paid digitally means paid in full at the sale, so it does not fit to later payments.
-        $this->submit(null, 10, ['id' => $bill->id, 'payments' => $bill->payments()->get(['id'])->toArray()])->assertSessionHasErrors('cashReceived');
+        $refused(['payments' => []]);
+        // A page of an older version corrects the cash of the sale here. It must not get "Successfully updated".
+        $this->submit(320, 10, ['id' => $bill->id, 'payments' => $bill->payments()->get(['id'])->toArray()])
+            ->assertSessionHasErrors(['serverError' => $message]);
+        $this->edit($bill, 11, ['rest' => 'cash'])->assertSessionHasNoErrors();
+        $refused(['lastEditId' => null]);
+        $refused(['lastEditId' => '01jxs0000000000000000000aa']);
 
-        $this->assertSame($bill->id, Bill::sole()->id);
-        $this->assertSame(0.0, $this->owed($bill));
+        $this->assertSame([352.0, 89], [$bill->fresh()->total, $this->rice->fresh()->stock]);
+        $this->assertSame([220.0, 32.0], $bill->payments()->pluck('amount')->all());
     }
 
     public function test_a_deleted_bill_takes_its_payments_with_it(): void
@@ -514,9 +603,9 @@ class UnpaidBillsTest extends TestCase
         $this->assertEqualsWithDelta(740 / 1100 * 100, $cards['cashPaymentPercentage'], 0.0001);
 
         // Two items come back: the bill is 256, the customer paid 300, the shop gives 44 back.
-        $this->submit(100, 8, ['id' => $credit->id, 'payments' => $credit->payments()->get(['id'])->toArray()])->assertSessionHasNoErrors();
+        $this->edit($credit, 8, ['rest' => 'cash'])->assertSessionHasNoErrors();
         $cards = $this->dashboardCards();
-        $this->assertEquals(['cash' => 0, 'digital' => 156], $cards['credit']['receivedToday']);
+        $this->assertEquals(['cash' => -44, 'digital' => 200], $cards['credit']['receivedToday']);
         $this->assertSame(0, $cards['credit']['unpaid']['count']);
 
         // The payments of an earlier day are not in "Received today", and after 7 days not in the cash share.
@@ -533,7 +622,7 @@ class UnpaidBillsTest extends TestCase
         $this->pay($bill, 220, 220, ['method' => 'digital']);
         $this->travelTo('2026-06-27 10:00:00');
         // In these 7 days, the shop gave back more digital money than it received.
-        $this->submit(100, 5, ['id' => $bill->id, 'payments' => $bill->payments()->get(['id'])->toArray()])->assertSessionHasNoErrors();
+        $this->edit($bill, 5, ['rest' => 'digital'])->assertSessionHasNoErrors();
         $this->sell(320);
 
         $this->assertEquals(100, $this->dashboardCards()['cashPaymentPercentage']);

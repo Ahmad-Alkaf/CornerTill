@@ -84,6 +84,16 @@ export default function BillInfo({
                 </span>
               }
             />
+            {bill.changed_at && (
+              <KeyValue
+                k="Changed on"
+                v={
+                  <bdi>
+                    {new Date(bill.changed_at).toLocaleDateString("en-ca")}
+                  </bdi>
+                }
+              />
+            )}
             <KeyValue k="Invoice ID" v={<ID id={bill.id} />} />
             <KeyValue k="Cashier" v={bill.cashier ?? t("N/A")} />
           </section>

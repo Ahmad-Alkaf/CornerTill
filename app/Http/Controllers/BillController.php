@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 use App\Http\Requests\Bill\StoreBillRequest;
 use Illuminate\Validation\ValidationException;
 
@@ -85,7 +86,9 @@ class BillController extends Controller
     {
         $business = $bill->business;
         return [
-            ...$bill->only('id', 'created_at', 'cashReceived'),
+            ...$bill->only('id', 'created_at', 'cashReceived', 'paidAtSale'),
+            // The number stays the same after an edit, so an older paper can be different.
+            'changed_at' => $bill->editId === null ? null : $bill->updated_at,
             // The values of the sale. A bill that is not filled yet (see SaleValues) uses the current values.
             'taxPercent' => $bill->taxPercent ?? $business->taxPercent,
             'currency' => $bill->currency ?? $business->currency,
@@ -181,18 +184,11 @@ class BillController extends Controller
     }
 
     /**
-     * Store or Update.
+     * Save a new bill, or the edit of a bill (`id`).
      *
-     * Update is "store a new bill, then delete the old one" (the bill gets a new
-     * ID), because the bill details of a bill can change. A bill stores the values
-     * of the sale: the tax rate and currency of the business, and the unit price
-     * and name of each product. They do not change later when the business or a
-     * product changes. An update keeps the tax rate, the currency, the date of the
-     * sale, and the unit price and name of each product that was already in the
-     * bill. Only a product that the update adds takes its current values. The payments
-     * after the sale move to the new bill. When the total goes up, `rest` tells how the
-     * customer pays what is open: money received now is a payment of today, and not of
-     * the day of the sale.
+     * A bill stores the values of the sale: the tax rate and currency of the business, and
+     * the unit price and name of each product. They do not change later when the business or
+     * a product changes.
      *
      * The page makes the ID of the new bill (`newId`) and sends the same ID when the
      * cashier submits the same cart again, for example after a lost answer. Then the
@@ -201,6 +197,8 @@ class BillController extends Controller
     public function store(StoreBillRequest $request)
     {
         $validated = $request->validated();
+        if ($validated['id'] ?? null)
+            return $this->storeEdit($request, $validated);
         $user = $request->user();
         $business = $user->business;
 
@@ -211,93 +209,160 @@ class BillController extends Controller
             return $this->answerForSavedBill($savedBill, $validated);
         if ($savedBill)
             $newId = null; // an ID of another business: the server makes a new one
+        Gate::authorize('store', Bill::class);
 
-        $oldBill = null;
-        if ($validated['id'] ?? null) {
-            $oldBill = Bill::with('bill_details')->find($validated['id']);
-            if (!$oldBill)
-                return $this->answerForReplacedBill($request, $newId);
-            Gate::authorize('update', $oldBill);
-        } else Gate::authorize('store', Bill::class);
-
-        // Only the products of this business can be sold.
-        $productIds = collect($validated['bill_details'])->pluck('product_id')->unique();
-        $products = $business->products()->whereIn('id', $productIds)->get()->keyBy('id');
-        if ($products->count() !== $productIds->count())
-            throw ValidationException::withMessages(['serverError' => __('A product in this bill does not exist. Remove it from the bill and try again.')]);
-
-        $oldLines = $oldBill ? $oldBill->bill_details->keyBy('product_id') : collect();
-        $billDetails = [];
-        foreach ($validated['bill_details'] as $line) {
-            $product = $products[$line['product_id']];
-            $oldLine = $oldLines->get($product->id);
-            // An old line without stored values (productName NULL, see SaleValues) takes the product values.
-            $keep = $oldLine !== null && $oldLine->productName !== null;
-            $billDetails[] = [
-                'product_id' => $product->id,
-                'quantity' => $line['quantity'],
-                'price' => $keep ? $oldLine->price : $product->price,
-                'productName' => $keep ? $oldLine->productName : $product->name,
-            ];
-        }
-
-        $taxPercent = $oldBill?->taxPercent ?? $business->taxPercent;
-        $total = SaleValues::total($billDetails, $taxPercent);
+        $lines = $this->saleLines($business, $validated['bill_details']);
+        $total = SaleValues::total($lines, $business->taxPercent);
         $this->checkTotal($validated['total'] ?? null, $total);
 
-        $stockIds = $productIds->merge($oldLines->keys())->unique();
-        $saveBill = function () use ($validated, $user, $business, $oldBill, $billDetails, $taxPercent, $total, $stockIds, $newId) {
-            $this->lockProducts($stockIds);
-            // Another request replaced or deleted the bill, or received a payment, after this one read it.
-            if ($oldBill && !($this->lockBill($oldBill) && $this->hasPayments($oldBill, $validated)))
-                return null;
-
-            $rest = $oldBill ? $validated['rest'] ?? null : null;
-            $cash = $validated['cashReceived'] ?? null;
-            // Paid digitally means paid in full. When the rest of such a bill has another date or
-            // method, the digital payment at the sale gets its own row.
-            $digitalAtSale = $rest !== null && $cash === null && $oldBill->cashReceived === null && $oldBill->saleTotal() < $total
-                ? $oldBill->saleTotal() : null;
-
+        $saveBill = function () use ($validated, $user, $business, $lines, $total, $newId) {
+            $this->lockProducts(array_column($lines, 'product_id'));
             $bill = new Bill([
-                'cashReceived' => $digitalAtSale === null ? $cash : 0,
-                'taxPercent' => $taxPercent,
-                'currency' => $oldBill?->currency ?? $business->currency,
+                'cashReceived' => $validated['cashReceived'] ?? null,
+                'taxPercent' => $business->taxPercent,
+                'currency' => $business->currency,
                 'total' => $total,
             ]);
             if ($newId !== null)
                 $bill->id = $newId;
             $bill->business_id = $user->business_id;
             $bill->createdBy_id = $user->id;
-            if ($oldBill)
-                $bill->created_at = $oldBill->created_at; // the date of the sale
             $bill->save();
-            $bill->bill_details()->createMany($billDetails);
-
-            if ($oldBill) {
-                BillPayment::where('bill_id', $oldBill->id)->update(['bill_id' => $bill->id]);
-                if ($digitalAtSale !== null)
-                    $bill->receive($digitalAtSale, 'digital', $bill->created_at);
-                $bill->giveBackOverpayment();
-                if (in_array($rest, BillPayment::METHODS) && $bill->owedCents() > 0)
-                    $bill->receive($bill->owedCents() / 100, $rest);
-                // Deleting the old bill gives its quantities back to the stock (BillObserver).
-                $oldBill->delete();
-            }
+            $bill->bill_details()->createMany($lines);
             return $bill;
         };
         try {
-            $createdBill = DB::transaction($saveBill);
+            $bill = DB::transaction($saveBill);
         } catch (UniqueConstraintViolationException $e) {
             // A request with the same ID at the same moment was first: read its bill.
             if ($newId === null)
                 throw $e;
             return $this->store($request);
         }
-        if (!$createdBill)
-            return $this->answerForReplacedBill($request, $newId);
 
-        return $this->answerWithBill($createdBill, $oldBill !== null);
+        return $this->answerWithBill($bill, __('Successfully created'));
+    }
+
+    /**
+     * An edited bill keeps its ID, so its number and the link on the receipt stay valid. It
+     * also keeps its account, its tax rate, its currency, the date of the sale, and the unit
+     * price and name of each product that it had. A product that the edit adds takes its
+     * current values.
+     *
+     * The money of the sale and the later payments do not change. When the new total is
+     * different from this money, the customer pays the difference now or later, or the shop
+     * gives it back now (`rest`). Money that moves now is a payment of today. `salePayment` is
+     * for a payment at the sale that was entered wrong: it corrects the bill, and no money moves.
+     *
+     * For an edit, `newId` is the ID of the edit, and `lastEditId` the edit that the page shows.
+     */
+    private function storeEdit(StoreBillRequest $request, array $validated): RedirectResponse
+    {
+        $bill = Bill::with('bill_details')->find($validated['id']);
+        if ($bill)
+            Gate::authorize('update', $bill);
+        $editId = $validated['newId'] ?? strtolower((string) Str::ulid());
+        if ($bill?->editId === $editId)
+            return $this->answerForSavedEdit($bill, $validated);
+        if (!$bill || !$this->isBillOfThePage($bill, $validated))
+            throw $this->billChanged();
+
+        $taxPercent = $bill->taxPercent ?? $bill->business->taxPercent;
+        $lines = $this->saleLines($bill->business, $validated['bill_details'], $bill);
+        $total = SaleValues::total($lines, $taxPercent);
+        $this->checkTotal($validated['total'] ?? null, $total);
+
+        $productIds = $bill->bill_details->pluck('product_id')->merge(array_column($lines, 'product_id'))->unique();
+        $isSaved = DB::transaction(function () use ($bill, $validated, $editId, $taxPercent, $lines, $total, $productIds) {
+            $this->lockProducts($productIds);
+            // Another request changed or deleted the bill, or received a payment, after this one read it.
+            $bill = $this->lockBill($bill);
+            if (!$bill || !$this->isBillOfThePage($bill, $validated))
+                return false;
+
+            // First the money of the sale: it comes from the total before the edit.
+            $bill->paidAtSale = $bill->paidAtSaleCents() / 100;
+            if ($correct = $validated['salePayment'] ?? null)
+                $this->correctSalePayment($bill, $correct['amount'], $correct['method']);
+            $bill->fill([
+                'taxPercent' => $taxPercent,
+                'currency' => $bill->currency ?? $bill->business->currency,
+                'total' => $total,
+                'editId' => $editId,
+            ])->save();
+            $bill->returnToStock();
+            $bill->bill_details()->delete();
+            $bill->bill_details()->createMany($lines);
+            $this->settle($bill, $validated['rest'] ?? null);
+            return true;
+        });
+
+        $bill = $bill->fresh('bill_details');
+        if ($isSaved)
+            return $this->answerWithBill($bill, __('Successfully updated'));
+        // The first request of a double Submit can be the one that changed it.
+        if ($bill?->editId === $editId)
+            return $this->answerForSavedEdit($bill, $validated);
+        throw $this->billChanged();
+    }
+
+    /** The page shows the last edit and all the later payments of the bill. */
+    private function isBillOfThePage(Bill $bill, array $validated): bool
+    {
+        // A page of an older version does not send `lastEditId`.
+        return array_key_exists('lastEditId', $validated) && $validated['lastEditId'] === $bill->editId
+            && $bill->payments->pluck('id')->sort()->values()->all() === collect($validated['payments'] ?? [])->pluck('id')->sort()->values()->all();
+    }
+
+    /** The cashier entered a wrong payment at the sale. $amount: without the change. */
+    private function correctSalePayment(Bill $bill, float $amount, string $method): void
+    {
+        $isDigital = $method === 'digital';
+        // The same payment: the bill keeps the cash that the customer handed over, with the change.
+        if (Money::cents($amount) === $bill->paidAtSaleCents() && $isDigital === ($bill->cashReceived === null))
+            return;
+        $bill->paidAtSale = $amount;
+        $bill->cashReceived = $isDigital ? null : $amount;
+    }
+
+    /** After an edit: the customer pays the difference, or the shop gives it back. */
+    private function settle(Bill $bill, ?string $rest): void
+    {
+        $balance = $bill->balanceCents();
+        if ($balance === 0 || ($balance > 0 && $rest === 'later'))
+            return;
+        // The page always asks for it: a debt is a decision, not a typing error.
+        if (!in_array($rest, BillPayment::METHODS, true))
+            throw ValidationException::withMessages(['serverError' => __('The total changed. Select how the difference is paid.')]);
+        $bill->payments()->create(['amount' => $balance / 100, 'method' => $rest]);
+    }
+
+    /**
+     * The lines of the cart, with the values of the sale.
+     *
+     * @param ?Bill $bill the bill before the edit
+     */
+    private function saleLines(Business $business, array $cart, ?Bill $bill = null): array
+    {
+        // Only the products of this business can be sold.
+        $productIds = collect($cart)->pluck('product_id')->unique();
+        $products = $business->products()->whereIn('id', $productIds)->get()->keyBy('id');
+        if ($products->count() !== $productIds->count())
+            throw ValidationException::withMessages(['serverError' => __('A product in this bill does not exist. Remove it from the bill and try again.')]);
+
+        $oldLines = $bill?->bill_details->keyBy('product_id');
+        return array_map(function ($line) use ($products, $oldLines) {
+            $product = $products[$line['product_id']];
+            $oldLine = $oldLines?->get($product->id);
+            // An old line without stored values (productName NULL, see SaleValues) takes the product values.
+            $keep = $oldLine !== null && $oldLine->productName !== null;
+            return [
+                'product_id' => $product->id,
+                'quantity' => $line['quantity'],
+                'price' => $keep ? $oldLine->price : $product->price,
+                'productName' => $keep ? $oldLine->productName : $product->name,
+            ];
+        }, $cart);
     }
 
     /**
@@ -314,26 +379,11 @@ class BillController extends Controller
             ]);
     }
 
-    /**
-     * An edited bill keeps its later payments, so the page must know all of them: the
-     * cashier read there what the customer still owes. Such a bill also has a cash amount,
-     * because a bill that was paid digitally was paid in full.
-     */
-    private function hasPayments(Bill $bill, array $validated): bool
-    {
-        $ids = BillPayment::where('bill_id', $bill->id)->pluck('id')->sort()->values()->all();
-        if ($ids !== collect($validated['payments'] ?? [])->pluck('id')->sort()->values()->all())
-            return false;
-        if ($ids !== [] && ($validated['cashReceived'] ?? null) === null)
-            throw ValidationException::withMessages(['cashReceived' => __('This bill has later payments. Enter the cash that you received at the sale.')]);
-        return true;
-    }
-
-    private function answerWithBill(Bill $bill, bool $isUpdate): RedirectResponse
+    private function answerWithBill(Bill $bill, string $message): RedirectResponse
     {
         // The page keeps the cart when it gets no ID, so the ID must always arrive.
         return to_route('bill.create', ['saved' => $bill->id])->with([
-            'success' => $isUpdate ? __('Successfully updated') : __('Successfully created'),
+            'success' => $message,
             'createdUpdatedBillId' => $bill->id,
         ]);
     }
@@ -345,55 +395,54 @@ class BillController extends Controller
      */
     private function answerForSavedBill(Bill $bill, array $validated): RedirectResponse
     {
-        $isUpdate = isset($validated['id']);
-        $quantities = fn ($lines) => collect($lines)->groupBy('product_id')
-            ->map(fn ($sameProduct) => (int) $sameProduct->sum('quantity'))->sortKeys()->all();
-        $sameItems = $quantities($bill->bill_details) === $quantities($validated['bill_details']);
-        $samePayment = $this->hasSamePayment($bill, $validated);
-        // The changes of an edited bill are in the saved bill.
-        if ($isUpdate && $sameItems && $samePayment)
-            return $this->answerWithBill($bill, true);
         // In the URL, not in the session: a request of a second tab can use up the flash data.
-        if (!$isUpdate && $sameItems)
+        if ($this->hasSameItems($bill, $validated)) {
+            $cents = fn ($amount) => $amount === null ? null : Money::cents($amount);
+            $samePayment = $cents($bill->cashReceived) === $cents($validated['cashReceived'] ?? null);
             return to_route('bill.create', ['saved' => $bill->id, 'again' => $samePayment ? 'same' : 'payment']);
+        }
 
-        $number = ['number' => '#' . substr($bill->id, -8)];
-        $answer = ValidationException::withMessages([
-            'serverError' => $isUpdate
-                ? __('This bill was saved as :number, without your last changes. To change it, open :number on the Bills page.', $number)
-                : __('This cart was saved before your last changes, as bill :number. To correct that bill, open it on the Bills page. To save the cart as one more bill, submit it again.', $number),
+        throw ValidationException::withMessages([
+            'serverError' => __('This cart was saved before your last changes, as bill :number. To correct that bill, open it on the Bills page. To save the cart as one more bill, submit it again.', ['number' => self::number($bill)]),
             // The page makes a new ID for the next Submit.
             'newId' => 'used',
         ]);
-        // The edit page of the old bill does not exist any more.
-        throw $isUpdate ? $answer->redirectTo(route('bill.index')) : $answer;
     }
 
-    /** The saved bill has the payment that the page sends again. */
-    private function hasSamePayment(Bill $bill, array $validated): bool
+    /** An earlier request saved this edit. The cashier can have changed the cart or the payment after it. */
+    private function answerForSavedEdit(Bill $bill, array $validated): RedirectResponse
     {
-        $rest = isset($validated['id']) ? $validated['rest'] ?? null : null;
-        // With a rest, the digital payment at the sale has its own row (see store()).
-        $sent = $validated['cashReceived'] ?? ($rest === null ? null : 0);
-        $cents = fn ($amount) => $amount === null ? null : Money::cents($amount);
-        if ($cents($bill->cashReceived) !== $cents($sent))
-            return false;
-
-        return match ($rest) {
+        $rest = $validated['rest'] ?? null;
+        $sale = $validated['salePayment'] ?? null;
+        $samePayment = match ($rest) {
             null => true,
             'later' => $bill->owedCents() > 0,
             default => $bill->owedCents() === 0 && $bill->payments->last()?->method === $rest,
-        };
+        } && (!$sale || (Money::cents($sale['amount']) === $bill->paidAtSaleCents() && ($sale['method'] === 'digital') === ($bill->cashReceived === null)));
+        if ($samePayment && $this->hasSameItems($bill, $validated))
+            return $this->answerWithBill($bill, __('Successfully updated'));
+
+        throw ValidationException::withMessages(['serverError' => __('This bill was saved as :number, without your last changes. To change it, open :number on the Bills page.', ['number' => self::number($bill)])])
+            ->redirectTo(route('bill.index'));
     }
 
-    /** The bill to edit does not exist any more: an update replaces a bill, or it was deleted. */
-    private function answerForReplacedBill(StoreBillRequest $request, ?string $newId): RedirectResponse
+    private function hasSameItems(Bill $bill, array $validated): bool
     {
-        // The first request of a double Submit can be the one that replaced it.
-        if ($newId !== null && Bill::whereKey($newId)->exists())
-            return $this->store($request);
-        // The edit page of this bill does not exist any more, so not back to it.
-        throw ValidationException::withMessages(['serverError' => __('This bill was changed or deleted in another window. Open it again on the Bills page.')])
+        $quantities = fn ($lines) => collect($lines)->groupBy('product_id')
+            ->map(fn ($sameProduct) => (int) $sameProduct->sum('quantity'))->sortKeys()->all();
+        return $quantities($bill->bill_details) === $quantities($validated['bill_details']);
+    }
+
+    /** The number of a bill, as the pages show it. */
+    private static function number(Bill $bill): string
+    {
+        return '#' . substr($bill->id, -8);
+    }
+
+    /** The page shows a bill that is another one now, so not back to it. */
+    private function billChanged(): ValidationException
+    {
+        return ValidationException::withMessages(['serverError' => __('This bill was changed or deleted in another window. Open it again on the Bills page.')])
             ->redirectTo(route('bill.index'));
     }
 
@@ -407,10 +456,10 @@ class BillController extends Controller
         Product::whereIn('id', $productIds)->orderBy('id')->lockForUpdate()->get(['id']);
     }
 
-    /** False when the bill does not exist any more. */
-    private function lockBill(Bill $bill): bool
+    /** The bill as it is now. Null when it does not exist any more. */
+    private function lockBill(Bill $bill): ?Bill
     {
-        return Bill::whereKey($bill->id)->lockForUpdate()->first(['id']) !== null;
+        return Bill::whereKey($bill->id)->lockForUpdate()->first();
     }
 
     /**
@@ -426,7 +475,7 @@ class BillController extends Controller
             // Only one request gives the quantities back to the stock (BillObserver).
             return $this->lockBill($bill) && $bill->delete();
         });
-        // Another request deleted or replaced the bill: the list shows the result.
+        // Another request deleted the bill: the list shows the result.
         return $deleted ? redirect()->back()->with('success', __('Successfully deleted')) : redirect()->back();
     }
 }

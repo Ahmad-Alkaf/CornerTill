@@ -14,74 +14,109 @@ async function load(name) {
   });
   return import("data:text/javascript," + encodeURIComponent(outputText));
 }
-const { canRemovePayment, paymentDifference, paymentState, unpaidRest } =
+const { canRemovePayment, editPayment, paymentState } =
   await load("billPayments");
 const { saleTotals } = await load("saleValues");
 const { amountText, parseAmount } = await load("amount");
 
 const pay = (...amounts) => amounts.map((amount) => ({ amount }));
+const state = (total, cashReceived, payments = [], paidAtSale = null) =>
+  paymentState(total, { cashReceived, paidAtSale, payments });
 
 test("a sale that is paid in full owes nothing", () => {
-  assert.deepEqual(paymentState(44, 44), {
+  assert.deepEqual(state(44, 44), {
     paidAtSale: 44, change: 0, paid: 44, owed: 0, status: "paid",
   });
-  assert.deepEqual(paymentState(44, 50), {
+  assert.deepEqual(state(44, 50), {
     paidAtSale: 44, change: 6, paid: 44, owed: 0, status: "paid",
   });
   // Paid digitally: no cash amount.
-  assert.deepEqual(paymentState(44, null), {
+  assert.deepEqual(state(44, null), {
     paidAtSale: 44, change: 0, paid: 44, owed: 0, status: "paid",
   });
-  assert.equal(paymentState(0, 0).status, "paid");
+  assert.equal(state(0, 0).status, "paid");
 });
 
 test("a sale on credit, and its later payments", () => {
-  assert.deepEqual(paymentState(320, 0), {
+  assert.deepEqual(state(320, 0), {
     paidAtSale: 0, change: 0, paid: 0, owed: 320, status: "unpaid",
   });
-  assert.deepEqual(paymentState(320, 100, pay(120)), {
+  assert.deepEqual(state(320, 100, pay(120)), {
     paidAtSale: 100, change: 0, paid: 220, owed: 100, status: "part",
   });
-  assert.equal(paymentState(320, 0, pay(120, 200)).status, "paid");
-  // The shop gave back 160 after the bill became smaller.
-  assert.deepEqual(paymentState(160, 100, pay(220, -160)), {
-    paidAtSale: 100, change: 0, paid: 160, owed: 0, status: "paid",
+  assert.equal(state(320, 0, pay(120, 200)).status, "paid");
+});
+
+test("an edited bill keeps the money of the sale", () => {
+  // A note of 500 for 320. One more item: 370. The customer pays 50 now, or later.
+  assert.deepEqual(state(370, 500, pay(50), 320), {
+    paidAtSale: 320, change: 0, paid: 370, owed: 0, status: "paid",
   });
+  assert.deepEqual(state(370, 500, [], 320), {
+    paidAtSale: 320, change: 0, paid: 320, owed: 50, status: "part",
+  });
+  // Another item at the same price.
+  assert.equal(state(320, 500, [], 320).change, 180);
+  // An item comes back: 270. The shop gives back 50.
+  assert.deepEqual(state(270, 320, pay(-50), 320), {
+    paidAtSale: 320, change: 0, paid: 270, owed: 0, status: "paid",
+  });
+  // Paid digitally, and one more item that is not paid yet.
+  assert.deepEqual(state(370, null, [], 320), {
+    paidAtSale: 320, change: 0, paid: 320, owed: 50, status: "part",
+  });
+  // The payment was a mistake: nothing was paid at the sale.
+  assert.equal(state(370, 0, [], 0).status, "unpaid");
 });
 
 test("the sums have no rounding error", () => {
-  assert.equal(paymentState(0.3, 0.1, pay(0.1, 0.1)).owed, 0);
-  assert.equal(paymentState(1234567.89, 0.01, pay(0.02)).owed, 1234567.86);
+  assert.equal(state(0.3, 0.1, pay(0.1, 0.1)).owed, 0);
+  assert.equal(state(1234567.89, 0.01, pay(0.02)).owed, 1234567.86);
 });
 
-test("the payment window: change, debt, and money to give back", () => {
-  assert.equal(paymentDifference(320, 320), 0);
-  assert.equal(paymentDifference(320, 400), 80);
-  assert.equal(paymentDifference(320, 100), -220);
-  assert.equal(paymentDifference(0.3, 0.1, pay(0.1, 0.1)), 0);
-  assert.equal(paymentDifference(32, 100, pay(120, 100)), 288);
-  assert.ok(!Object.is(paymentDifference(5, 5), -0));
+test("the edit window: the customer pays the difference, or the shop gives it back", () => {
+  const cash = (amount) => ({ amount, method: "cash" });
+  const digital = (amount) => ({ amount, method: "digital" });
+  // [cash at the sale of 320, later payments, paid, the method to give money back]
+  const sales = [
+    [320, [], 320, "cash"],
+    [null, [], 320, "digital"],
+    [500, [], 320, "cash"], // a large note
+    [100, [], 100, "cash"],
+    [100, [cash(50)], 150, "cash"],
+    [100, [cash(50), digital(70)], 220, "digital"],
+    [0, [digital(200), cash(120)], 320, "cash"],
+    [100, [digital(220), cash(-50)], 270, "digital"],
+    [0, [], 0, "cash"],
+  ];
+  for (const [cashReceived, payments, paid, back] of sales) {
+    const bill = { cashReceived, payments };
+    const before = paymentState(320, bill);
+    for (const total of [352, 320, 288, 50]) {
+      const name = JSON.stringify({ cashReceived, payments, total });
+      const edit = editPayment(total, bill, before, {});
+      assert.equal(edit.paid, paid, name);
+      assert.equal(edit.difference, total - paid, name);
+      // No answer yet, but a customer with a debt still pays later.
+      const answer = total < paid ? back : total > paid && paid < 320 ? "later" : null;
+      assert.equal(edit.rest, answer, name);
+      // The answers of the cashier. Each one is only for its direction.
+      const chosen = editPayment(total, bill, before, { rest: "digital", giveBack: "cash" });
+      assert.equal(chosen.rest, total > paid ? "digital" : total < paid ? "cash" : null, name);
+    }
+  }
 });
 
-test("the payment window: the part that is not paid", () => {
-  const bill = (total, cashReceived, payments = []) => ({
-    total, cashReceived, payments,
-  });
-  // A new bill (the page has null as the edited bill).
-  assert.equal(unpaidRest(44, 44, null), 0);
-  assert.equal(unpaidRest(44, 50, null), 0);
-  assert.equal(unpaidRest(44, 10, null), 34);
-  assert.equal(unpaidRest(44, null, null), 0);
-  // One more item on an edited bill: 44 to 59.
-  assert.equal(unpaidRest(59, 44, bill(44, 44)), 15);
-  assert.equal(unpaidRest(59, 4, bill(44, 4, pay(40))), 15);
-  assert.equal(unpaidRest(59, 59, bill(44, 44)), 0);
-  // It was paid digitally: 44. Not when the cashier selects "Digital payment" now.
-  assert.equal(unpaidRest(59, null, bill(44, null)), 15);
-  assert.equal(unpaidRest(59, null, bill(44, 44)), 0);
-  // A smaller bill has no rest.
-  assert.equal(unpaidRest(29, null, bill(44, null)), 0);
-  assert.equal(unpaidRest(29, 4, bill(44, 4, pay(40))), 0);
+test("the edit window: a payment at the sale that was entered wrong", () => {
+  const bill = { cashReceived: 500, payments: pay(20) };
+  const before = paymentState(340, { ...bill, paidAtSale: 320 });
+  const edit = (total, amount, method = "cash") =>
+    editPayment(total, bill, before, { salePayment: { amount, method } });
+  assert.deepEqual(edit(340, 320), { paid: 340, difference: 0, rest: null });
+  // The customer had paid the forgotten item.
+  assert.deepEqual(edit(372, 352), { paid: 372, difference: 0, rest: null });
+  assert.deepEqual(edit(340, 0.1), { paid: 20.1, difference: 319.9, rest: null });
+  assert.equal(edit(340, 330, "digital").difference, -10);
 });
 
 test("an amount field: digits, decimal signs, and limits", () => {

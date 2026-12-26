@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Money that the shop received for a bill after the sale. The payment at the sale is
- * bills.cashReceived. An amount below 0 is money that the shop gave back, because an
- * edit made the bill smaller than the money that the customer had paid.
+ * Money that the shop received for a bill after the sale. The payment at the sale is in the
+ * bill (Bill::paidAtSaleCents()). An amount below 0 is money that the shop gave back, because
+ * an edit made the bill smaller than the money that the customer had paid.
  */
 class BillPayment extends Model
 {

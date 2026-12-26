@@ -13,7 +13,6 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /*       This is a Bill
 _________________________________________
@@ -81,6 +80,8 @@ class Bill extends Model
         'taxPercent',
         'currency',
         'total', // tax included
+        'paidAtSale', // only on an edited bill, see paidAtSaleCents()
+        'editId', // the last edit
     ];
 
     /**
@@ -92,6 +93,7 @@ class Bill extends Model
         'cashReceived' => 'float',
         'taxPercent' => 'float',
         'total' => 'float',
+        'paidAtSale' => 'float',
     ];
 
 
@@ -128,52 +130,38 @@ class Bill extends Model
         );
     }
 
+    /**
+     * The money for the bill at the sale, without the change, in cents. A bill with no cash
+     * amount was paid digitally, in full. An edit changes the total and not this money, so
+     * the edited bill has the amount.
+     */
+    public function paidAtSaleCents(): int
+    {
+        if ($this->paidAtSale !== null)
+            return Money::cents($this->paidAtSale);
+        $total = Money::cents($this->saleTotal());
+        return $this->cashReceived === null ? $total : min($total, Money::cents($this->cashReceived));
+    }
+
+    /** The total minus all the money for the bill, in cents. Below 0, only during an edit: the shop must give this back. */
+    public function balanceCents(): int
+    {
+        return Money::cents($this->saleTotal()) - $this->paidAtSaleCents()
+            - $this->payments->sum(fn (BillPayment $payment) => Money::cents($payment->amount));
+    }
+
     /** What the customer still owes, in cents. */
     public function owedCents(): int
     {
-        return max(0, $this->openAfterSaleCents() - $this->laterPaymentsCents());
+        return max(0, $this->balanceCents());
     }
 
-    /** What the sale left open, in cents. A bill with no cash amount was paid digitally, in full. */
-    private function openAfterSaleCents(): int
+    /** The quantities of the bill go back to the stock. */
+    public function returnToStock(): void
     {
-        if ($this->cashReceived === null)
-            return 0;
-        return max(0, Money::cents($this->saleTotal()) - Money::cents($this->cashReceived));
-    }
-
-    private function laterPaymentsCents(?string $method = null): int
-    {
-        return $this->payments->when($method, fn ($payments) => $payments->where('method', $method))
-            ->sum(fn (BillPayment $payment) => Money::cents($payment->amount));
-    }
-
-    /** Add a payment after the sale. $at: not today, but the date of an earlier payment. */
-    public function receive(float $amount, string $method, ?Carbon $at = null): void
-    {
-        $payment = $this->payments()->make(['amount' => $amount, 'method' => $method]);
-        if ($at)
-            $payment->created_at = $at;
-        $payment->save();
-        $this->unsetRelation('payments');
-    }
-
-    /**
-     * After an edit, the bill can be smaller than the money that the customer paid. The
-     * shop gives the difference back: this adds it as payments below 0, first in the
-     * method of the last payment.
-     */
-    public function giveBackOverpayment(): void
-    {
-        $tooMuch = $this->laterPaymentsCents() - $this->openAfterSaleCents();
-        foreach ($this->payments->reverse()->pluck('method')->unique() as $method) {
-            $back = min($tooMuch, $this->laterPaymentsCents($method));
-            if ($back <= 0)
-                continue;
-            $this->payments()->create(['amount' => -$back / 100, 'method' => $method]);
-            $tooMuch -= $back;
-        }
-        $this->unsetRelation('payments');
+        foreach ($this->bill_details()->with('product')->get() as $line)
+            if (isset($line->product->stock))
+                $line->product->increment('stock', $line->quantity);
     }
 
     /** Not a payment before money was given back: that amount was calculated with it. */
@@ -184,14 +172,29 @@ class Bill extends Model
         );
     }
 
-    /** SQL for what the customer still owes; only for the bills of scopeUnpaid(). */
-    public const OWED_SQL = 'ROUND(bills.total - bills.cashReceived - COALESCE('
-        . '(SELECT SUM(bill_payments.amount) FROM bill_payments WHERE bill_payments.bill_id = bills.id), 0), 2)';
+    /**
+     * SQL for paidAtSaleCents(), but not in cents.
+     *
+     * @param string $total SQL for the total of the bill
+     */
+    public static function paidAtSaleSql(string $total = 'bills.total'): string
+    {
+        return "COALESCE(bills.paidAtSale, CASE WHEN bills.cashReceived < {$total} THEN bills.cashReceived ELSE {$total} END)";
+    }
+
+    /** SQL for what the customer still owes. */
+    public static function owedSql(): string
+    {
+        return 'ROUND(bills.total - ' . self::paidAtSaleSql() . ' - COALESCE('
+            . '(SELECT SUM(bill_payments.amount) FROM bill_payments WHERE bill_payments.bill_id = bills.id), 0), 2)';
+    }
 
     /** The bills with money that the customer still owes. */
     public function scopeUnpaid($query)
     {
-        $query->whereColumn('bills.cashReceived', '<', 'bills.total')->whereRaw(self::OWED_SQL . ' > 0');
+        // The first condition leaves few bills for the sum of the payments.
+        $query->where(fn ($query) => $query->whereColumn('bills.cashReceived', '<', 'bills.total')->orWhereNotNull('bills.paidAtSale'))
+            ->whereRaw(self::owedSql() . ' > 0');
     }
 
 

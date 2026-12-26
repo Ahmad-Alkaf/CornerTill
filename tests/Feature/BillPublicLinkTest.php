@@ -80,7 +80,7 @@ class BillPublicLinkTest extends TestCase
 
             $this->assertSame('Sara', $data['cashier'], $who);
             $this->assertSame(
-                ['id', 'created_at', 'cashReceived', 'taxPercent', 'currency', 'total', 'cashier', 'business', 'bill_details', 'payments'],
+                ['id', 'created_at', 'cashReceived', 'paidAtSale', 'changed_at', 'taxPercent', 'currency', 'total', 'cashier', 'business', 'bill_details', 'payments'],
                 array_keys($data), $who);
             $this->assertSame(['name', 'logo', 'address', 'taxIdentificationNumber'], array_keys($data['business']), $who);
             $this->assertSame(['id', 'quantity', 'price', 'productName', 'img'], array_keys($data['bill_details'][0]), $who);

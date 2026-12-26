@@ -37,6 +37,7 @@ function totalsOf(
   bill: {
     total: number | null;
     cashReceived: number | null;
+    paidAtSale: number | null;
     payments?: IBillPayment[];
   },
 ): IBillTotals {
@@ -44,10 +45,6 @@ function totalsOf(
   return {
     ...totals,
     //The stored total: the server compares the debt with it.
-    ...paymentState(
-      bill.total ?? totals.total,
-      bill.cashReceived,
-      bill.payments,
-    ),
+    ...paymentState(bill.total ?? totals.total, bill),
   };
 }

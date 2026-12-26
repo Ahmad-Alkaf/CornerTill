@@ -1,4 +1,10 @@
-import type { IBill, IBillPayment } from "@/types";
+import type {
+  IBill,
+  IBillPayment,
+  ICreateBill,
+  IPaymentMethod,
+  ISalePayment,
+} from "@/types";
 
 /*
  * What a customer paid and still owes. All sums are in cents, as on the server
@@ -9,6 +15,7 @@ const inCents = (amount: number) => Math.round(amount * 100);
 export interface IPaymentState {
   /** The money for the bill at the sale, without the change. */
   paidAtSale: number;
+  /** Of the sale. A bill with a debt or a later payment shows only the money for the bill. */
   change: number;
   /** All the money for the bill until now. */
   paid: number;
@@ -16,62 +23,85 @@ export interface IPaymentState {
   status: "paid" | "part" | "unpaid";
 }
 
-/** @param cashReceived null: the sale was paid digitally, in full. */
 export function paymentState(
   total: number,
-  cashReceived: number | null,
-  laterPayments: Pick<IBillPayment, "amount">[] = [],
+  bill: {
+    /** null: the sale was paid digitally */
+    cashReceived: number | null;
+    /** Only an edited bill has this amount. Before an edit it comes from the total. */
+    paidAtSale?: number | null;
+    payments?: Pick<IBillPayment, "amount">[];
+  },
 ): IPaymentState {
+  const { cashReceived, payments = [] } = bill;
   const due = inCents(total);
-  const cash = cashReceived === null ? due : inCents(cashReceived);
-  const paidAtSale = Math.min(cash, due);
-  const paid =
-    paidAtSale + laterPayments.reduce((sum, p) => sum + inCents(p.amount), 0);
+  const cash = cashReceived === null ? null : inCents(cashReceived);
+  const paidAtSale =
+    typeof bill.paidAtSale === "number"
+      ? inCents(bill.paidAtSale)
+      : Math.min(cash ?? due, due);
+  const paid = payments.reduce((sum, p) => sum + inCents(p.amount), paidAtSale);
   const owed = Math.max(0, due - paid);
+  const hasChange = cash !== null && owed === 0 && payments.length === 0;
   return {
     paidAtSale: paidAtSale / 100,
-    change: (cash - paidAtSale) / 100,
+    change: hasChange ? (cash - paidAtSale) / 100 : 0,
     paid: paid / 100,
     owed: owed / 100,
     status: owed === 0 ? "paid" : paid > 0 ? "part" : "unpaid",
   };
 }
 
-/**
- * The payment window of a sale, or of the edit of a bill that has later payments.
- * Above 0: the shop gives this back. Below 0: this is not paid.
- */
-export function paymentDifference(
-  total: number,
-  cashReceived: number,
-  laterPayments: Pick<IBillPayment, "amount">[] = [],
-): number {
-  const paid = laterPayments.reduce(
-    (sum, p) => sum + inCents(p.amount),
-    inCents(cashReceived),
-  );
-  return (paid - inCents(total)) / 100;
+export interface IEditPayment {
+  /** All the money that the shop has for the bill. */
+  paid: number;
+  /** Above 0: the customer pays this. Below 0: the shop gives it back. */
+  difference: number;
+  /** How the difference moves. Null: there is none, or the cashier must select it. */
+  rest: IPaymentMethod | "later" | null;
 }
 
 /**
- * The payment window: the part of the total that is not paid. A digital payment pays a
- * new bill in full. On an edited bill it paid the total of that sale.
+ * The payment of an edited bill. The money that the shop has does not change when the total
+ * changes, so there is one difference: what the customer pays, or what the shop gives back.
  *
- * @param cashReceived null: paid digitally
- * @param editedBill the bill before the edit
+ * @param bill the bill before the edit
+ * @param before the payments of the bill before the edit
  */
-export function unpaidRest(
+export function editPayment(
   total: number,
-  cashReceived: number | null,
-  editedBill?: Pick<IBill, "cashReceived" | "total" | "payments"> | null,
-): number {
-  if (cashReceived !== null)
-    return Math.max(
-      0,
-      -paymentDifference(total, cashReceived, editedBill?.payments),
-    );
-  if (!editedBill || editedBill.cashReceived !== null) return 0;
-  return Math.max(0, inCents(total) - inCents(editedBill.total ?? total)) / 100;
+  bill: Pick<IBill, "cashReceived" | "payments">,
+  before: IPaymentState,
+  data: Pick<ICreateBill, "rest" | "giveBack" | "salePayment">,
+): IEditPayment {
+  const { salePayment } = data;
+  const paid =
+    inCents(before.paid) +
+    (salePayment
+      ? inCents(salePayment.amount) - inCents(before.paidAtSale)
+      : 0);
+  const difference = inCents(total) - paid;
+  let rest: IEditPayment["rest"] = null;
+  //The bill had a debt: the customer still pays later.
+  if (difference > 0) rest = data.rest ?? (before.owed > 0 ? "later" : null);
+  //The money goes back the way the last money came.
+  else if (difference < 0)
+    rest =
+      data.giveBack ??
+      bill.payments?.filter((p) => p.amount > 0).pop()?.method ??
+      (salePayment ?? paymentOfSale(bill, before)).method;
+  return { paid: paid / 100, difference: difference / 100, rest };
+}
+
+/** The payment at the sale, to correct it. */
+export function paymentOfSale(
+  bill: Pick<IBill, "cashReceived">,
+  { paidAtSale }: IPaymentState,
+): ISalePayment {
+  return {
+    amount: paidAtSale,
+    method: bill.cashReceived === null ? "digital" : "cash",
+  };
 }
 
 /** Not a payment before money was given back: that amount was calculated with it. */

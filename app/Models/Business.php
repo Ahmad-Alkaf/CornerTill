@@ -214,7 +214,7 @@ class Business extends Model
     public function unpaidBills(): array
     {
         $rows = $this->bills()->unpaid()->toBase()->groupBy('currency')->orderBy('currency')
-            ->selectRaw('currency, COUNT(*) AS bills, SUM(' . Bill::OWED_SQL . ') AS owed, MIN(bills.created_at) AS oldest')
+            ->selectRaw('currency, COUNT(*) AS bills, SUM(' . Bill::owedSql() . ') AS owed, MIN(bills.created_at) AS oldest')
             ->get();
 
         return [

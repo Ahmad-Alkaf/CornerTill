@@ -13,6 +13,10 @@ use Illuminate\Support\Facades\Schema;
  * - `bills.total` is the amount that the customer had to pay, tax included. The database
  *   can then sum what is owed without a cent of difference to the receipt
  *   (App\Support\SaleValues::total). NULL means "not stored yet", as for taxPercent.
+ * - `bills.paidAtSale` is the money for the bill on the day of the sale, without the change.
+ *   An edit stores it, because the total is another one after it. NULL: never edited.
+ * - `bills.editId` is the ID of the last edit: an edit that is sent again is not saved two
+ *   times, and a page that shows the bill before the edit cannot overwrite it.
  * - The index lets the list, the unpaid bills, and the dashboard of a shop read only the
  *   index, and not each of its bills.
  *
@@ -26,11 +30,16 @@ return new class extends Migration
 {
     private const INDEX = 'bills_sales_index';
     private const FOREIGN = 'bills_business_id_foreign';
+    private const COLUMNS = ['total', 'paidAtSale', 'editId'];
 
     public function up(): void
     {
-        if (!Schema::hasColumn('bills', 'total'))
-            Schema::table('bills', fn (Blueprint $table) => $table->decimal('total', 20, 2)->nullable()->after('cashReceived'));
+        if (!Schema::hasColumns('bills', self::COLUMNS))
+            Schema::table('bills', function (Blueprint $table) {
+                $table->decimal('total', 20, 2)->nullable()->after('cashReceived');
+                $table->decimal('paidAtSale', 20, 2)->nullable()->after('total');
+                $table->ulid('editId')->nullable()->after('paidAtSale');
+            });
 
         if (!Schema::hasTable('bill_payments'))
             Schema::create('bill_payments', function (Blueprint $table) {
@@ -52,7 +61,7 @@ return new class extends Migration
 
         // After the fill: it changes the total of each bill.
         if (!Schema::hasIndex('bills', self::INDEX))
-            Schema::table('bills', fn (Blueprint $table) => $table->index(['business_id', 'created_at', 'cashReceived', 'total'], self::INDEX));
+            Schema::table('bills', fn (Blueprint $table) => $table->index(['business_id', 'created_at', 'cashReceived', 'total', 'paidAtSale'], self::INDEX));
     }
 
     /** The payments after the sale are lost. */
@@ -64,7 +73,7 @@ return new class extends Migration
             Schema::table('bills', fn (Blueprint $table) => $table->index('business_id', self::FOREIGN));
         if (Schema::hasIndex('bills', self::INDEX))
             Schema::table('bills', fn (Blueprint $table) => $table->dropIndex(self::INDEX));
-        if (Schema::hasColumn('bills', 'total'))
-            Schema::table('bills', fn (Blueprint $table) => $table->dropColumn('total'));
+        if (Schema::hasColumns('bills', self::COLUMNS))
+            Schema::table('bills', fn (Blueprint $table) => $table->dropColumn(self::COLUMNS));
     }
 };

@@ -28,6 +28,10 @@ export default function Product({ bill, onReceivePayment }: PropsProduct) {
     [bill, auth.business.taxPercent],
   );
 
+  /** All of it, at the sale. */
+  const isPaidDigitally =
+    bill.cashReceived === null && !bill.payments?.length && totals.owed === 0;
+
   const [isCopy, setCopy] = useState<boolean>(false);
 
   const { t } = useTranslation();
@@ -100,11 +104,11 @@ export default function Product({ bill, onReceivePayment }: PropsProduct) {
       </TD>
       <TD>
         <Num
-          className={bill.cashReceived === null ? "text-primary-700" : ""}
+          className={isPaidDigitally ? "text-primary-700" : ""}
           showCurrency
           currency={currency}
           amount={
-            bill.cashReceived === null
+            isPaidDigitally
               ? null
               : Number((totals.paid + totals.change).toFixed(2))
           }

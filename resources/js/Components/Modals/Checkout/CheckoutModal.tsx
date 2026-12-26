@@ -2,6 +2,8 @@ import { AuthPageProps, IBill, ICreateBill } from "@/types";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import TemplateModal from "../TemplateModal";
 import FormFields from "./Partials/FormFields";
+import EditPayment from "./Partials/EditPayment";
+import TotalInfo from "@/Pages/Authenticated/Checkout/Partials/RightSide/Partials/TotalInfo";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
 import PrimaryMaterialBtn from "@/Components/Buttons/Material/PrimaryMaterialBtn";
 import SecondaryMaterialBtn from "@/Components/Buttons/Material/SecondaryMaterialBtn";
@@ -11,7 +13,9 @@ import { useTranslation } from "react-i18next";
 import { keepCart } from "@/Utilities/keptCart";
 import ulid from "@/Utilities/ulid";
 import cartTotal, { cartKey } from "@/Utilities/cartTotal";
-import { unpaidRest } from "@/Utilities/billPayments";
+import billTotals from "@/Utilities/billTotals";
+import { editPayment } from "@/Utilities/billPayments";
+import onLoginReload from "@/Utilities/onLoginReload";
 import refreshCart from "@/Utilities/refreshCart";
 import useSaleTaxPercent from "@/Utilities/useSaleTaxPercent";
 
@@ -27,17 +31,21 @@ export default function CheckoutModal({
   const taxPercent = useSaleTaxPercent(form.data);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const page =
-    usePage<AuthPageProps<{ createdUpdatedBillId?: string; bill?: IBill }>>()
+    usePage<AuthPageProps<{ createdUpdatedBillId?: string; bill?: IBill | null }>>()
       .props;
   const businessId = page.auth.business.id;
   //The bill of the last sale can still be in the URL of this page.
   const lastBillId = page.createdUpdatedBillId;
   const total = cartTotal(form.data.bill_details, taxPercent);
-  const isRest = unpaidRest(total, form.data.cashReceived, page.bill) > 0;
+  const editedBill = page.bill;
+  /** The payments of the edited bill before the edit. */
+  const before = editedBill && billTotals(editedBill, taxPercent);
+  const edit =
+    editedBill && before && editPayment(total, editedBill, before, form.data);
   const [showUnpaid, setShowUnpaid] = useState(false);
   useEffect(
     () => setShowUnpaid(false),
-    [isShow, form.data.cashReceived, form.data.rest],
+    [isShow, form.data.cashReceived, form.data.rest, edit?.difference],
   );
   function printBillIfApplicable(billId: string) {
     const isApplicable = JSON.parse(
@@ -60,7 +68,10 @@ export default function CheckoutModal({
     e.preventDefault();
 
     //A debt is a decision of the cashier, not a typing error.
-    if (isRest && !form.data.rest) return setShowUnpaid(true);
+    const isUndecided = edit
+      ? edit.difference !== 0 && !edit.rest
+      : (form.data.cashReceived ?? total) < total && form.data.rest !== "later";
+    if (isUndecided) return setShowUnpaid(true);
 
     const notConfirmed = () =>
       alert(
@@ -70,16 +81,9 @@ export default function CheckoutModal({
       );
     //The sign-in had ended, and the assets changed (a new version of the app): Inertia
     //loads the login page again with a full page load, and `onSuccess` does not run.
-    const loginReload = axios.interceptors.response.use(undefined, (error) => {
-      const location = error.response?.headers["x-inertia-location"];
-      if (
-        location &&
-        new URL(location, window.location.href).pathname ===
-          new URL(route("login"), window.location.href).pathname
-      )
-        keepCart(form.data, businessId);
-      throw error;
-    });
+    const stopListeningLogin = onLoginReload(() =>
+      keepCart(form.data, businessId),
+    );
     //No answer (for example the connection was lost): the server can have saved the bill.
     const stopListening = router.on("exception", ({ detail: { exception } }) => {
       if (axios.isAxiosError(exception) && !exception.response) notConfirmed();
@@ -95,15 +99,18 @@ export default function CheckoutModal({
       "submittedCart",
       cartKey(form.data.bill_details, taxPercent),
     );
-    //What this window shows: the server refuses the bill when a price or a payment
-    //changed in another window.
+    //What this window shows: the server refuses the bill when a price, a payment, or the
+    //bill changed in another window.
     form.transform(
       (data) =>
         ({
           ...data,
           total,
-          payments: page.bill?.payments?.map(({ id }) => ({ id })),
-          rest: isRest && data.rest !== "sale" ? data.rest : null,
+          ...(edit && {
+            lastEditId: (data as IBill).editId,
+            payments: editedBill.payments?.map(({ id }) => ({ id })),
+            rest: edit.rest,
+          }),
         }) as typeof data,
     );
     form.post(route(`bill.store`), {
@@ -119,7 +126,11 @@ export default function CheckoutModal({
         //sale is not saved, so keep the cart, with no sound of a sale and no receipt.
         //(After a lost answer and a reload, this page can already have the ID of the cart.)
         const billId = e.props.createdUpdatedBillId as string | undefined;
-        if (!billId || (billId === lastBillId && billId !== form.data.newId)) {
+        //An edited bill keeps its ID.
+        const isSaved = editedBill
+          ? billId === editedBill.id
+          : billId && (billId !== lastBillId || billId === form.data.newId);
+        if (!billId || !isSaved) {
           keepCart(form.data, businessId);
           //The login page explains itself. The checkout page without an error does not.
           if (e.component === "Authenticated/Checkout/index") notConfirmed();
@@ -146,7 +157,7 @@ export default function CheckoutModal({
         if (newId) form.setData("newId", ulid());
         //A price changed: the cart shows the new prices, and the payment starts again.
         if (total) {
-          refreshCart(form, page.bill);
+          refreshCart(form, editedBill);
           requestClose();
         }
         const message = others.serverError ?? Object.values(others)[0];
@@ -155,7 +166,7 @@ export default function CheckoutModal({
       //The request was sent: the server can save the bill also after a Cancel.
       onCancel: notConfirmed,
       onFinish: () => {
-        axios.interceptors.response.eject(loginReload);
+        stopListeningLogin();
         stopListening();
         stopListeningInvalid();
       },
@@ -173,15 +184,22 @@ export default function CheckoutModal({
         closeModal={() => requestClose()}
       >
         <form className="mt-3" onSubmit={handleSubmit}>
-          <FormFields
-            form={form}
-            editedBill={page.bill}
-            showUnpaid={showUnpaid}
-          />
+          <TotalInfo bill={form.data} />
+          {editedBill && before && edit ? (
+            <EditPayment
+              form={form}
+              bill={editedBill}
+              before={before}
+              payment={edit}
+              showUnpaid={showUnpaid}
+            />
+          ) : (
+            <FormFields form={form} showUnpaid={showUnpaid} />
+          )}
 
           <div className="mt-4 flex flex-col gap-4 sm:flex-row-reverse">
             <PrimaryMaterialBtn type="submit" disabled={form.processing}>
-              {t((form.data as IBill).id === undefined ? "Proceed" : "Update")}
+              {t(editedBill ? "Update" : "Proceed")}
             </PrimaryMaterialBtn>
 
             <SecondaryMaterialBtn

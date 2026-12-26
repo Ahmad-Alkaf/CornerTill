@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bill;
 use App\Models\BillPayment;
 use App\Models\User;
 use Inertia\Inertia;
@@ -123,10 +124,10 @@ class DashboardController extends Controller
     private function receivedAmounts(Carbon $from): array
     {
         $business = request()->user()->business;
-        $total = $this->totalSql();
+        $paid = Bill::paidAtSaleSql($this->totalSql());
         $sales = $business->bills()->toBase()->where('bills.created_at', '>=', $from)
-            ->selectRaw("SUM(CASE WHEN bills.cashReceived IS NULL THEN 0 WHEN bills.cashReceived < {$total} THEN bills.cashReceived ELSE {$total} END) AS cash")
-            ->selectRaw("SUM(CASE WHEN bills.cashReceived IS NULL THEN {$total} ELSE 0 END) AS digital")
+            ->selectRaw("SUM(CASE WHEN bills.cashReceived IS NULL THEN 0 ELSE {$paid} END) AS cash")
+            ->selectRaw("SUM(CASE WHEN bills.cashReceived IS NULL THEN {$paid} ELSE 0 END) AS digital")
             ->first();
         $later = BillPayment::query()->where('bill_payments.created_at', '>=', $from)
             ->join('bills', 'bills.id', '=', 'bill_payments.bill_id')

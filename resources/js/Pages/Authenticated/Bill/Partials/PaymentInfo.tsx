@@ -1,4 +1,4 @@
-import { IBillPayment, IReceipt } from "@/types";
+import { IBillPayment, IPaymentMethod, IReceipt } from "@/types";
 import { IBillTotals } from "@/Utilities/billTotals";
 import { canRemovePayment } from "@/Utilities/billPayments";
 import KeyValue from "@/Utilities/KeyValue";
@@ -30,8 +30,9 @@ export default function PaymentInfo({
   const money = (amount: number) => (
     <Num amount={amount} currency={currency} showCurrency />
   );
-  const method = (value: IBillPayment["method"]) =>
+  const method = (value: IPaymentMethod) =>
     t(value === "cash" ? "Cash" : "Digital payment");
+  const methodAtSale = method(bill.cashReceived === null ? "digital" : "cash");
 
   if (payments.length === 0 && totals.owed === 0)
     return bill.cashReceived !== null && totals.change > 0 ? (
@@ -58,8 +59,7 @@ export default function PaymentInfo({
           valueClassName={amountClass}
           v={
             <>
-              {money(totals.total)} (
-              {method(bill.cashReceived === null ? "digital" : "cash")})
+              {money(totals.total)} ({methodAtSale})
             </>
           }
         />
@@ -73,7 +73,7 @@ export default function PaymentInfo({
           <h2 className="text-blue-gray-500">{t("Payments")}:</h2>
           <ul className="mb-1 ms-3">
             {totals.paidAtSale > 0 && (
-              <PaymentLine date={bill.created_at} text={t("Cash")}>
+              <PaymentLine date={bill.created_at} text={methodAtSale}>
                 {money(totals.paidAtSale)}
               </PaymentLine>
             )}
@@ -116,7 +116,7 @@ export default function PaymentInfo({
         v={
           payments.length === 0 && totals.paid > 0 ? (
             <>
-              {money(totals.paid)} ({t("Cash")})
+              {money(totals.paid)} ({methodAtSale})
             </>
           ) : (
             money(totals.paid)

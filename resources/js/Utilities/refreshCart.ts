@@ -12,7 +12,7 @@ import { UseBetterForm } from "./useBetterForm";
  */
 export default async function refreshCart(
   form: UseBetterForm<ICreateBill | IBill>,
-  bill: IBill | undefined,
+  bill: IBill | null | undefined,
   isCancelled: () => boolean = () => false,
 ): Promise<void> {
   if (form.data.bill_details.length === 0) return;

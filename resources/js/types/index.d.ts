@@ -68,17 +68,21 @@ export interface ICreateProduct {
 }
 
 export interface ICreateBill {
-  /** ID of the bill that a Submit of this cart makes. A second Submit of the same
-   * cart sends the same ID, so the server does not save it two times. */
+  /** ID of the bill, or of the edit, that a Submit of this cart makes. A second Submit of the
+   * same cart sends the same ID, so the server does not save it two times. */
   newId?: string;
   /** This cart at its last Submit (cartKey()). When the cart is still the same, the
    * payment window keeps the payment that was submitted. */
   submittedCart?: string;
+  /** The cash that the customer handed over at the sale. Null: paid digitally. */
   cashReceived: number | null;
-  /** How the customer pays the part of the total that is not paid (unpaidRest()). A new
-   * bill: "later" or null. An edited bill also: now, or already at the sale (only for a
-   * bill that was paid digitally). Undefined: the payment window did not open yet. */
-  rest?: IPaymentMethod | "later" | "sale" | null;
+  /** A new bill: "later" when the customer does not pay all of it now. An edited bill: how the
+   * customer pays the difference to the new total. */
+  rest?: IPaymentMethod | "later" | null;
+  /** An edited bill that costs less than the customer paid: how the shop gives money back. */
+  giveBack?: IPaymentMethod;
+  /** An edited bill: the correction of a payment at the sale that was entered wrong. */
+  salePayment?: ISalePayment;
   bill_details: ICreateBillDetail[];
 }
 
@@ -95,11 +99,22 @@ export interface IBill extends ICreateBill, BasicModel {
   currency: string | null;
   /** What the customer had to pay, tax included. Null only for a bill that is not filled yet. */
   total: number | null;
-  /** The payments after the sale, the oldest first. The payment at the sale is `cashReceived`. */
+  /** The money for the bill at the sale, without the change. Null: no edit changed the bill, so
+   * it comes from `cashReceived` and `total` (Utilities/billPayments.ts). */
+  paidAtSale: number | null;
+  /** The last edit. Null: never edited. */
+  editId: string | null;
+  /** The payments after the sale, the oldest first. */
   payments?: IBillPayment[];
 }
 
 export type IPaymentMethod = "cash" | "digital";
+
+export interface ISalePayment {
+  /** Without the change. */
+  amount: number;
+  method: IPaymentMethod;
+}
 
 export interface IBillPayment {
   id: string;
@@ -114,7 +129,10 @@ export interface IBillPayment {
 export interface IReceipt {
   id: string;
   created_at: string;
+  /** The date of the last edit. */
+  changed_at: string | null;
   cashReceived: number | null;
+  paidAtSale: number | null;
   taxPercent: number;
   currency: string;
   total: number;

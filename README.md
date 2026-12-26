@@ -28,7 +28,7 @@ CornerTill (Arabic: كورنر تِل) is a KafLabs product. Its former name is 
 
 - **Inventory:** products with name, price, stock, barcode, image, and description. Prices with or without tax. A list of the products that are out of stock.
 - **Checkout:** add products with a click, a search, or a barcode scanner. Change the quantities, take cash (with the change calculation) or a digital payment, and print the receipt.
-- **Sales on credit:** a customer can pay later, or pay a part. A list shows the unpaid bills and the money that the customers owe. The bill keeps its number and its link when the customer pays.
+- **Sales on credit:** a customer can pay later, or pay a part. A list shows the unpaid bills and the money that the customers owe. The bill keeps its number and its link when the customer pays, and after an edit.
 - **Bills:** all sales with their details. Each receipt has a QR code that opens the bill online.
 - **Dashboard:** sales, bills, the cash share of the money received, products, and the monthly sales chart.
 - **Business settings:** currency, tax rate, and logo. Owner and cashier accounts.
