@@ -225,6 +225,34 @@ class CustomerNameTest extends TestCase
         $this->assertSame(['سارة'], $this->namesOf('ساره'));
     }
 
+    /** Many people write these names with and without the space. */
+    #[TestWith(['عبدالله', 'عبد الله'])]
+    #[TestWith(['ابو بكر', 'أبوبكر'])]
+    #[TestWith(['abdul rahman ali', 'Abdulrahman Ali'])]
+    public function test_the_search_ignores_the_spaces_but_a_customer_does_not(string $search, string $name): void
+    {
+        $this->sell(0, $name);
+        $this->sell(0, 'Sara');
+        $this->assertSame([[$name], [$name]], [$this->namesOf($search), array_column($this->find($search)['customers'], 'name')]);
+        // Two spellings can also be two people.
+        $this->sell(0, $search);
+        $this->assertSame([[$name], [$search]], [$this->namesOf($name, exact: true), $this->namesOf($search, exact: true)]);
+        $this->assertCount(2, $this->find($search)['customers']);
+    }
+
+    /** One vowel mark makes the name of another person: the money of one must not pay the debt of the other. */
+    #[TestWith(['राज', 'राजू'])]
+    #[TestWith(['Hùng', 'Hưng'])]
+    #[TestWith(['Çelik', 'Celik'])]
+    public function test_two_people_with_nearly_the_same_name(string $first, string $second): void
+    {
+        $bills = [$this->sell(0, $first), $this->sell(0, $second)];
+        foreach ([$first, $second] as $name)
+            $this->assertSame([[$name], [320.0]], [$this->namesOf($name, exact: true), array_map(fn ($c) => (float) $c['amounts'][0]['amount'], $this->find($name, exact: true)['customers'])]);
+        $this->payAll($second, 320, 320)->assertSessionHasNoErrors();
+        $this->assertEquals([320, 0], $this->owed(...$bills));
+    }
+
     /** "%" and "_" are letters, and no text ends in an error page. */
     public function test_the_search_with_special_letters(): void
     {
@@ -258,6 +286,23 @@ class CustomerNameTest extends TestCase
         $this->assertSame([$bill->id], array_column($this->find('#' . substr($bill->id, -4))['bills']['data'], 'id'));
         // The address of a page of an older version.
         $this->assertSame([$bill->id], array_column($this->props($this->get(route('bill.index', ['search' => $number])))['bills']['data'], 'id'));
+    }
+
+    /** A tap on a name searches this name (exact), also when a typed text would be a number. */
+    public function test_a_tap_on_a_name_always_shows_this_customer(): void
+    {
+        $bill = $this->sell(0, '#12 Hassan');
+        $number = substr($bill->id, -8);
+        $other = $this->sell(0, "#{$number}");
+        $this->assertSame([], $this->namesOf('#12 Hassan'));
+        foreach (['#12 Hassan' => $bill, "#{$number}" => $other] as $name => $shown) {
+            $props = $this->find($name, exact: true);
+            $this->assertSame([[$shown->id], [$name]], [array_column($props['bills']['data'], 'id'), array_column($props['customers'], 'name')]);
+        }
+        // The last bill got another name meanwhile: no bill, and not the bill with this number.
+        $this->rename($other, 'Sara', "#{$number}");
+        $props = $this->find("#{$number}", exact: true);
+        $this->assertSame([0, []], [$props['bills']['total'], $props['customers']]);
     }
 
     public function test_the_page_shows_what_a_customer_owes(): void
@@ -517,6 +562,14 @@ class CustomerNameTest extends TestCase
         // The next page has the same search.
         $this->assertSame([self::NAME], array_column($this->props($this->get($props['bills']['next_page_url']))['bills']['data'], 'customerName'));
 
+        // Another account of the shop can open the address. Another shop does not see the text.
+        $this->assertSame(self::NAME, $this->props($this->signInAs($this->cashier)->get($url))['filter']['search']);
+        $filter = $this->props($this->signInAs($this->shop())->get($url))['filter'];
+        $this->assertSame(['', false], [$filter['search'], $filter['exact']]);
+        $this->signInAs($this->owner);
+
+        foreach (['q[]=1', 'search[]=1', 'q[a]=1&search=' . substr(Bill::first()->id, -8)] as $query)
+            $this->get(route('bill.index') . '?' . $query)->assertOk();
         // An address that somebody changed is not an error page.
         foreach (['x', substr($url, -20), base64_encode('{"search":"omar"}')] as $q)
             $this->assertSame([16, ''], [($p = $this->props($this->get(route('bill.index', ['q' => $q]))))['bills']['total'], $p['filter']['search']]);

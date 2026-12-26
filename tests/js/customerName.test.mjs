@@ -31,6 +31,10 @@ test("the page offers the customers whose name has the typed text", () => {
   assert.deepEqual(names("Omar"), ["omar", "Omar Ali", "Abu Omar"]);
   assert.deepEqual(names("OMAR", 2), ["omar", "Omar Ali"]);
   assert.deepEqual(names("احمد عماره 4"), ["أحمد، عمارة ٤"]);
+  // Many people write عبد الله without the space.
+  const spaces = ["Sara", "محمد عبد الله", "عبد الله", "عبدالله"].map((name) => ({ name }));
+  for (const text of ["عبدالله", "عبد الله"])
+    assert.deepEqual(matchingCustomers(spaces, text, 9).map((c) => c.name), ["عبد الله", "عبدالله", "محمد عبد الله"]);
   assert.deepEqual(names("nobody"), []);
   assert.deepEqual(names("  "), []);
 });

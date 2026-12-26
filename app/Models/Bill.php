@@ -231,7 +231,8 @@ class Bill extends Model
     }
 
     /**
-     * The bills of the customers with this text in the name.
+     * The bills of the customers with this text in the name. The search ignores the spaces:
+     * many people write عبد الله and عبدالله for one name.
      *
      * @param bool $exact only the customer with this name
      */
@@ -241,7 +242,7 @@ class Bill extends Model
         if ($exact || $key === '')
             $query->where('bills.customerKey', $key);
         else
-            $query->named()->whereRaw('INSTR(bills.customerKey, ?) > 0', [$key]);
+            $query->named()->whereRaw("INSTR(REPLACE(bills.customerKey, ' ', ''), ?) > 0", [str_replace(' ', '', $key)]);
     }
 
     /** SQL for what the customer still owes. */

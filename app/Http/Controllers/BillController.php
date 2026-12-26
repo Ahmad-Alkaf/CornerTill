@@ -33,9 +33,10 @@ class BillController extends Controller
     {
         $business = $request->user()->business;
         $filter = $this->listFilter($request);
-        // A text that is a part of a name finds the bills of these customers, any other text a bill number.
-        $isName = $filter['search'] !== '' && !str_starts_with($filter['search'], '#')
-            && $business->bills()->ofCustomer($filter['search'], $filter['exact'])->exists();
+        // A tap on a name (exact) always shows this customer. A typed text that is a part of a name
+        // finds the bills of these customers, any other text (and each text with "#") a bill number.
+        $isName = $filter['exact'] || ($filter['search'] !== '' && !str_starts_with($filter['search'], '#')
+            && $business->bills()->ofCustomer($filter['search'])->exists());
         // The oldest debt first: the shop asks for this money first.
         $bills = $business->bills()->withCustomerName()->orderBy('created_at', $filter['unpaid'] ? 'asc' : 'desc')->with([
             'createdBy' => function ($query) {
@@ -66,7 +67,8 @@ class BillController extends Controller
     /**
      * The search of the Bills page. The text can be the name of a customer, and server logs,
      * the browser history, and other pages (Referer) keep an address. So the text comes in a
-     * POST, and the address of the list has it encrypted.
+     * POST, and the address of the list has it encrypted. Only an account of the same business
+     * gets the text back from the address.
      */
     public function search(Request $request): RedirectResponse
     {
@@ -76,6 +78,7 @@ class BillController extends Controller
             'q' => $search === null ? null : Crypt::encryptString(json_encode([
                 'search' => Str::substr($search, 0, 2 * CustomerName::MAX),
                 'exact' => $request->boolean('exact'),
+                'business' => $request->user()->business_id,
             ])),
         ]));
     }
@@ -83,13 +86,17 @@ class BillController extends Controller
     /** @return array{search: string, exact: bool, unpaid: ?string} */
     private function listFilter(Request $request): array
     {
+        // A page of an older version sends a bill number.
+        ['q' => $q, 'search' => $search] = array_filter($request->query(), 'is_string') + ['q' => '', 'search' => ''];
         try {
-            $text = json_decode(Crypt::decryptString((string) $request->query('q')), true);
+            $text = json_decode(Crypt::decryptString($q), true);
         } catch (DecryptException) {
-            // No text, or an address that somebody changed. A page of an older version sends a bill number.
-            $text = ['search' => trim((string) $request->query('search'))];
+            // No text, or an address that somebody changed.
+            $text = [];
         }
-        return ['search' => $text['search'], 'exact' => $text['exact'] ?? false, 'unpaid' => $request->query('unpaid')];
+        if (($text['business'] ?? null) !== $request->user()->business_id)
+            $text = ['search' => trim($search), 'exact' => false];
+        return ['search' => $text['search'], 'exact' => $text['exact'], 'unpaid' => $request->query('unpaid')];
     }
 
     /** The customers who owe money, for the field "Customer name": the page offers them while a person types. */
