@@ -32,7 +32,9 @@ export default function Dashboard({
               canEditBusiness={auth.user.role === "Owner"}
             />
           )}
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+          <div
+            className={`grid gap-6 md:grid-cols-2 ${cardsData.length > 4 ? "xl:grid-cols-3" : "xl:grid-cols-4"}`}
+          >
             {cardsData.map((props) => (
               <StatisticsCard key={props.title} {...props} />
             ))}
