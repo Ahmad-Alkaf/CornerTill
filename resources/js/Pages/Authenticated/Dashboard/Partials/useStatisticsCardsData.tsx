@@ -82,7 +82,7 @@ export function useStatisticsCardsData({
       },
       {
         icon: <FaWallet className="h-6 w-6 text-white" />,
-        title: "Cash Payment",
+        title: "Cash share of money received",
         tooltip:
           "The part of the money received in the past 7 days that was cash",
         value: cashPaymentPercentage,
