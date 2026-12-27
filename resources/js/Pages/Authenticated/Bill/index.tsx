@@ -1,4 +1,4 @@
-import { IBill, IUser } from "@/types";
+import { ICurrencyAmount, IReceipt, IUser } from "@/types";
 import BillInfo from "./Partials/BillInfo";
 import { PageProps } from "@inertiajs/core";
 import { Head } from "@inertiajs/react";
@@ -7,11 +7,23 @@ import GuestAuthLayout from "@/Layouts/GuestAuthLayout";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
+export interface ICustomerDebt {
+  amounts: ICurrencyAmount[];
+  /** The list of the unpaid bills of the customer. */
+  url: string;
+}
+
 export default function Bill({
   auth: { user },
   bill,
+  can,
+  debt,
 }: PageProps & {
-  bill: IBill;
+  bill: IReceipt;
+  /** False for a customer, or another person with the link. */
+  can: { receivePayment: boolean; removePayment: boolean };
+  /** For the staff, when the customer has more unpaid bills than this one. */
+  debt: ICustomerDebt | null;
   auth: { user: IUser | null };
 }) {
   useEffect(() => {
@@ -39,7 +51,7 @@ export default function Bill({
     <>
       <Head title={t("Simplified Invoice")} />
       <GuestAuthLayout user={user} header={<BillHeader bill={bill} />}>
-        <BillInfo bill={bill} />
+        <BillInfo bill={bill} can={can} debt={debt} />
       </GuestAuthLayout>
     </>
   );

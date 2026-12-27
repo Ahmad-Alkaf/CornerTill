@@ -9,6 +9,7 @@ Before work in this repository, read `../AGENTS.md` for the shared organization 
 - **Inertia** packages are pinned to 1.0.15 (`@inertiajs/core` and `@inertiajs/react` must have the same version). The browser calls the global `route()` function of Ziggy (`@routes` in `app.blade.php`).
 - **Launch switches.** `config/features.php` (README, "Launch switches"). `PAYMENTS_ENABLED=false` is the free beta. The legal pages must change before a switch goes on, and legal text waits for Ahmed.
 - **Sentry.** Server and browser reports are off without a DSN. `App\Support\SentryScrubber` and `resources/js/sentry.ts` keep personal data out (privacy policy, section 7). A change to what is sent is a change to data collection, and it waits for Ahmed.
+- **Customer names.** `bills.customerName` is only for the signed-in accounts of the shop: never on the receipt page or in its page data, in an address, or in an error report. The columns are invisible in MySQL (`SELECT *` does not read them), and a page asks for the name with `Bill::withCustomerName()`. In the browser, do not put a name in an attribute (`title`, `aria-label`, `alt`, `name`): Sentry breadcrumbs copy these.
 - **Container.** `Dockerfile` and `docker/` (nginx, PHP-FPM, supervisord, `entrypoint.sh`). The entrypoint caches the config, runs the migrations (roles `all` and `web`), and starts the processes of `CONTAINER_ROLE`. README, "Deploy on Coolify", has the environment variables.
 
 ## Languages
@@ -26,7 +27,7 @@ English and Arabic (right to left). README, "Language", has the rules for the la
 ## Checks
 
 - `npm run build` (`tsc`, then `vite build`). There is no lint script.
-- `npm test` (Node test runner, `tests/js/`): the amounts of the receipt (`resources/js/Utilities/saleValues.ts`).
+- `npm test` (Node test runner, `tests/js/`): the amounts of the receipt (`resources/js/Utilities/saleValues.ts`), what a customer paid and still owes (`billPayments.ts`), and the search key of a customer name (`customerName.ts`). `tests/sale-totals.json` holds totals that the browser and the server must calculate the same; the PHP tests read it also. `tests/customer-names.json` does the same for the search keys of the names (`App\Support\CustomerName`).
 - `php artisan test` (PHPUnit, `tests/Feature/`). The devbox has no PHP: run the tests in Docker with the `php-base` stage of the `Dockerfile` (PHP 8.4, the same as CI):
 
   ```shell

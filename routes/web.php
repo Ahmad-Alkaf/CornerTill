@@ -2,10 +2,13 @@
 
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\BillController;
+use App\Http\Controllers\BillPaymentController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\ProductController;
+use App\Models\Bill;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -65,14 +68,27 @@ Route::middleware(['auth', 'verified', 'subscribed'])->group(function () {
     Route::post('/inventory', [ProductController::class, 'store'])->name('product.store');
     Route::patch('/inventory/{product}', [ProductController::class, 'update'])->name('product.update');
     Route::delete('/inventory/{product}', [ProductController::class, 'destroy'])->name('product.destroy');
-    Route::Resource('bill', BillController::class)->only(['store', 'create', 'edit', 'update']);
+    Route::Resource('bill', BillController::class)->only(['store', 'create', 'edit']);
+    Route::patch('/bill/{bill}', [BillController::class, 'update'])->name('bill.update')
+        ->missing(fn () => BillPaymentController::billIsGone());
     // A bill that is already deleted (a second window, a double click): show the list again, no error page.
     Route::delete('/bill/{bill}', [BillController::class, 'destroy'])->name('bill.destroy')
         ->missing(fn () => redirect()->back(303));
+    // Before /bill/{bill}/payment.
+    Route::post('/bill/customers/payment', [BillPaymentController::class, 'storeForCustomer'])->name('bill.customers.payment.store');
+    Route::post('/bill/{bill}/payment', [BillPaymentController::class, 'store'])->name('bill.payment.store')
+        ->missing(fn () => BillPaymentController::billIsGone());
+    // A payment that is already removed: show the page again.
+    Route::delete('/bill/{bill}/payment/{payment}', [BillPaymentController::class, 'destroy'])->name('bill.payment.destroy')
+        ->scopeBindings()
+        ->missing(fn (Request $request) => $request->route('bill') instanceof Bill
+            ? redirect()->back(303) : BillPaymentController::billIsGone());
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/bill', [BillController::class, 'index'])->name('bill.index');
+    Route::post('/bill/search', [BillController::class, 'search'])->name('bill.search');
+    Route::get('/bill/customers', [BillController::class, 'customers'])->name('bill.customers');
     Route::get('/inventory', [ProductController::class, 'index'])->name('product.index'); //notice the endpoint `/inventory` can easily change but the real deal url is `product.index` that will be used in frontend.
     Route::get('/inventory/{product}', [ProductController::class, 'show'])->name('product.show');
     Route::get('/inventory/barcode/{barcode}', [ProductController::class, 'barcode'])->name('product.barcode');

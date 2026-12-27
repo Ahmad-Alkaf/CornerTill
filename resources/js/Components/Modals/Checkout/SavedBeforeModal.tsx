@@ -12,9 +12,14 @@ export interface ISavedBefore {
   total: number;
   currency: string | null;
   cashReceived: number | null;
+  /** What the customer still has to pay. */
+  owed: number;
+  customerName: string | null;
   created_at: string;
   /** false: the bill has another payment than the cart that was submitted again. */
   samePayment: boolean;
+  /** false: the bill has another customer name than the cart, or none. */
+  sameName: boolean;
 }
 
 /**
@@ -65,10 +70,33 @@ export default function SavedBeforeModal({ bill }: { bill: ISavedBefore }) {
                 t("Digital payment")
               ) : (
                 <>
-                  {t("Cash Received")}: <Num amount={bill.cashReceived} />
+                  {t("Cash Received")}:{" "}
+                  <Num
+                    amount={bill.cashReceived}
+                    showCurrency
+                    currency={bill.currency ?? undefined}
+                  />
                 </>
               )}
             </span>
+            {bill.owed > 0 && (
+              <span className="block">
+                {t("Customer owes")}:{" "}
+                <Num
+                  amount={bill.owed}
+                  showCurrency
+                  currency={bill.currency ?? undefined}
+                />
+              </span>
+            )}
+            {bill.customerName && (
+              <span className="block">
+                {t("Customer name")}:{" "}
+                <bdi className="[overflow-wrap:anywhere]">
+                  {bill.customerName}
+                </bdi>
+              </span>
+            )}
             <span className="block">
               {moment(bill.created_at)
                 .locale(i18n.resolvedLanguage === "ar" ? "ar" : "en")
@@ -80,6 +108,13 @@ export default function SavedBeforeModal({ bill }: { bill: ISavedBefore }) {
             <span className="block">
               {t(
                 "The payment of the cart was different. To change the payment, edit the bill.",
+              )}
+            </span>
+          )}
+          {!bill.sameName && (
+            <span className="block">
+              {t(
+                "The customer name of the cart was different. To change it, edit the bill.",
               )}
             </span>
           )}

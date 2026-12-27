@@ -1,5 +1,6 @@
 import {
   useState,
+  useCallback,
   useEffect,
   useRef,
   createContext,
@@ -85,13 +86,33 @@ const Content = ({
   align = "right",
   width = "48",
   contentClasses = "py-1 bg-white",
+  inScroller = false,
   children,
 }: PropsWithChildren<{
   align?: "left" | "right";
   width?: "48" | string;
   contentClasses?: string;
+  /** The menu is in a box that scrolls, for example a wide table, which cuts off its children. */
+  inScroller?: boolean;
 }>) => {
   const { open, setOpen } = useContext(DropDownContext);
+  const menu = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node && inScroller) placeInWindow(node);
+    },
+    [inScroller],
+  );
+  //The menu does not move with the page.
+  useEffect(() => {
+    if (!open || !inScroller) return;
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, { capture: true, passive: true });
+    window.addEventListener("resize", close);
+    return () => {
+      window.removeEventListener("scroll", close, { capture: true });
+      window.removeEventListener("resize", close);
+    };
+  }, [open, inScroller]);
 
   let alignmentClasses = "origin-top";
 
@@ -120,6 +141,7 @@ const Content = ({
         leaveTo="opacity-0 scale-95"
       >
         <div
+          ref={menu}
           role="button"
           className={`div-style absolute z-50 mt-2 cursor-default rounded-md shadow-lg ${alignmentClasses} ${widthClasses}`}
           onClick={(e) => {
@@ -139,6 +161,21 @@ const Content = ({
     </>
   );
 };
+
+/** Below the button, or above it when there is not enough space. The menu has a margin of 8 px (`mt-2`). */
+function placeInWindow(menu: HTMLDivElement) {
+  const button = menu.parentElement!.getBoundingClientRect();
+  const height = menu.offsetHeight + 8;
+  const width = document.documentElement.clientWidth;
+  const isRtl = getComputedStyle(menu).direction === "rtl";
+  const end = isRtl ? button.left : width - button.right;
+  Object.assign(menu.style, {
+    position: "fixed",
+    top: `${button.bottom + height <= window.innerHeight ? button.bottom : Math.max(0, button.top - height - 8)}px`,
+    //The table can be moved sideways, with the button at the edge of the window.
+    insetInlineEnd: `${Math.max(0, Math.min(end, width - menu.offsetWidth))}px`,
+  });
+}
 
 const DropdownLink = ({
   className = "",

@@ -76,7 +76,7 @@ export default function PrivacyPolicy({ auth }: PageProps) {
           </LI>
           <LI>
             <Trans
-              i18nKey="<b>Your records:</b> products (name, price, stock, barcode, description, and image) and bills (the products with their names and prices, the quantities, the tax rate, the currency, the cash received, and the time of each sale). CornerTill also records which account created each product and bill."
+              i18nKey="<b>Your records:</b> products (name, price, stock, barcode, description, and image) and bills (the products with their names and prices, the quantities, the tax rate, the currency, the cash received, the payments after the sale (date, amount, and method), the time of each sale, and, if your business writes it, a name of the customer on a bill that the customer pays later). CornerTill also records which account created each product and bill."
               components={{ b }}
             />
           </LI>
@@ -95,7 +95,7 @@ export default function PrivacyPolicy({ auth }: PageProps) {
         </UL>
         <P>
           {t(
-            "CornerTill does not ask for the names or contact details of the customers of your business.",
+            "CornerTill does not ask for the contact details of the customers of your business. A business can write a name on a bill that the customer pays later. Only the accounts of the business see it: it is not on the receipt or on the page of the receipt link.",
           )}
         </P>
       </LegalSection>
@@ -192,7 +192,7 @@ export default function PrivacyPolicy({ auth }: PageProps) {
       <LegalSection n={6} title={t("Receipt links")}>
         <P>
           {t(
-            "Each printed receipt has a QR code with a link to its bill. The link contains a long random ID. Anyone who has the link can open the bill for 180 days after the sale. The bill page shows the business details, the products, the amounts, and the name of the staff member who made the sale. After 180 days, only signed-in accounts of the business can open the bill. The link stops working when the bill is changed or deleted, or when the business is deleted.",
+            "Each printed receipt has a QR code with a link to its bill. The link contains a long random ID. Anyone who has the link can open the bill for 180 days after the sale. The bill page shows the business details, the products, the amounts, the payments, and the name of the staff member who made the sale. After 180 days, only signed-in accounts of the business can open the bill. When the bill is changed, the link shows the changed bill. The link stops working when the bill or the business is deleted.",
           )}
         </P>
       </LegalSection>

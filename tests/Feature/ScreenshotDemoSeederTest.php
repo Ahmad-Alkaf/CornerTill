@@ -27,6 +27,9 @@ class ScreenshotDemoSeederTest extends TestCase
         $this->assertSame(['Ali', 'Rogers Gorczany'], DB::table('users')->orderBy('name')->pluck('name')->all());
         $this->assertSame(68, DB::table('bills')->where('created_at', '>=', today()->subDays(6))->count());
         Storage::disk('products-images')->assertExists('burger.jpg');
+        // All demo bills are paid.
+        $this->assertSame(0, DB::table('bills')->whereNull('total')->count());
+        $this->assertSame(0, DB::table('bills')->whereColumn('cashReceived', '<', 'total')->count());
     }
 
     /**

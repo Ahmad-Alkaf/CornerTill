@@ -13,23 +13,39 @@ export default function BillsHeader({ totalResult }: { totalResult: number }) {
 
   const [filter, setFilter] = useState<IFilterBill>({
     search: filterProps.search ?? "",
+    unpaid: filterProps.unpaid ? "1" : "",
+    exact: filterProps.exact,
   });
 
   const prevFilter = usePrevious(filter);
 
   useEffect(() => {
     if (prevFilter) {
-      //prevent empty query such as `/url?search=` so it will be `/url`
-      const truthyKeys = Object.keys(filter).filter((k) => filter[k]);
-      let query = {};
-      for (const k of truthyKeys) query[k] = filter[k];
-
-      router.get(route(route().current() ?? ""), query as any, {
+      const { search, unpaid, exact } = filter;
+      const options = {
         replace: true,
         preserveState: true,
         preserveScroll: true,
-      });
-      return () => router.cancel();
+      };
+      //The text can be the name of a customer. An address goes to logs and to the
+      //browser history, so the server makes an address that does not show the text.
+      const showBills = () =>
+        search.trim()
+          ? router.post(
+              route("bill.search"),
+              { search, exact, ...(unpaid && { unpaid }) },
+              options,
+            )
+          : router.get(route("bill.index"), unpaid ? { unpaid } : {}, options);
+      //Not one request for each letter.
+      const timer = setTimeout(
+        showBills,
+        search === prevFilter.search ? 0 : 250,
+      );
+      return () => {
+        clearTimeout(timer);
+        router.cancel();
+      };
     }
   }, [filter]);
 
@@ -37,28 +53,52 @@ export default function BillsHeader({ totalResult }: { totalResult: number }) {
 
   return (
     <div className="block justify-between py-2 md:flex">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 md:flex-nowrap">
         <h2 className="me-4 text-xl font-semibold leading-tight text-gray-800">
           {t("Bills")}
         </h2>
 
         <Input
-          label={t("Search by ID #...")}
+          label={t("Search by customer or ID #...")}
           type="search"
           inputMode="search"
           size="md"
-          autoComplete="on"
           icon={<FaSearch className="mt-[6px]" />}
           value={filter.search}
-          autoFocus
+          //A tap on a customer opens this page too: a phone must not open its keyboard then.
+          autoFocus={!filterProps.exact}
           className="mt-1 md:w-72"
           labelProps={{ className: "mt-1" }}
-          onChange={(v) => setFilter((p) => ({ ...p, search: v.target.value }))}
+          onChange={(v) =>
+            setFilter((p) => ({ ...p, search: v.target.value, exact: false }))
+          }
           errorMsg={undefined}
           hideError={undefined}
           required={false}
           disabled={false}
         />
+
+        <div
+          role="group"
+          aria-label={t("Show")}
+          className="flex overflow-hidden rounded-md border border-blue-gray-200"
+        >
+          {["", "1"].map((unpaid) => (
+            <button
+              key={unpaid}
+              type="button"
+              aria-pressed={filter.unpaid === unpaid}
+              onClick={() => setFilter((p) => ({ ...p, unpaid }))}
+              className={`min-h-[44px] whitespace-nowrap px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 ${
+                filter.unpaid === unpaid
+                  ? "bg-stone-800 text-white"
+                  : "bg-white text-gray-800 hover:bg-blue-gray-50"
+              }`}
+            >
+              {t(unpaid ? "Unpaid" : "All bills")}
+            </button>
+          ))}
+        </div>
 
         {filter.search && prevFilter?.search === filter.search && (
           <TotalResult

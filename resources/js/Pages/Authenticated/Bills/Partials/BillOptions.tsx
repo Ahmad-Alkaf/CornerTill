@@ -1,21 +1,26 @@
 import Dropdown from "@/Components/Dropdown";
 import { useState } from "react";
 import { BsThreeDotsVertical } from "react-icons/bs";
-import { FaEdit, FaList, FaTrashAlt } from "react-icons/fa";
+import { FaEdit, FaList, FaTrashAlt, FaUser } from "react-icons/fa";
 import { IBill, IUser } from "@/types";
 import DeleteConfirmBillModal from "@/Components/Modals/CreateEdit/BillModal/DeleteConfirmBillModal";
+import CustomerNameModal from "@/Components/Modals/CustomerNameModal";
 import { FaPrint } from "react-icons/fa6";
 import { useTranslation } from "react-i18next";
+import { IBillTotals } from "@/Utilities/billTotals";
 
 export default function BillOptions({
   bill,
+  totals,
   user,
 }: {
   bill: IBill;
+  totals: IBillTotals;
   user: IUser;
 }) {
   const [openConfirmDeleteModal, setOpenConfirmDeleteModal] =
     useState<boolean>(false);
+  const [isNaming, setNaming] = useState<boolean>(false);
 
   const { t } = useTranslation();
 
@@ -28,7 +33,7 @@ export default function BillOptions({
           </div>
         </Dropdown.Trigger>
 
-        <Dropdown.Content>
+        <Dropdown.Content inScroller>
           <Dropdown.Link href={route("bill.show", bill.id)}>
             <div className="flex items-center gap-3">
               <FaList className="text-base text-gray-800" />
@@ -60,6 +65,15 @@ export default function BillOptions({
             </div>
           </Dropdown.Link>
 
+          {(totals.owed > 0 || bill.customerName) && (
+            <Dropdown.Button onClick={() => setNaming(true)}>
+              <div className="flex items-center gap-3">
+                <FaUser className="text-base text-gray-800" />
+                {t("Customer name")}
+              </div>
+            </Dropdown.Button>
+          )}
+
           <Dropdown.Button
             disabled={
               !(
@@ -78,9 +92,15 @@ export default function BillOptions({
         </Dropdown.Content>
       </Dropdown>
 
+      <CustomerNameModal
+        bill={bill}
+        isOpen={isNaming}
+        requestClose={() => setNaming(false)}
+      />
       <DeleteConfirmBillModal
         key="billsBillOptionsDeleteConfirmBill"
         bill={bill}
+        totals={totals}
         isOpen={openConfirmDeleteModal}
         requestClose={() => setOpenConfirmDeleteModal(false)}
       />
