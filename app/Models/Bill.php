@@ -6,6 +6,7 @@ use App\Models\Business;
 use App\Models\BillDetail;
 use App\Models\User;
 use App\Support\Currency;
+use App\Support\CustomerName;
 use App\Support\Money;
 use App\Support\SaleValues;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -83,6 +84,14 @@ class Bill extends Model
         'paidAtSale', // only on an edited bill, see paidAtSaleCents()
         'editId', // the last edit
     ];
+
+    /**
+     * Only the accounts of the business can see the name of the customer, and each person
+     * with the link can read the page data of a receipt. So a page must ask for the name.
+     *
+     * @var array<int, string>
+     */
+    protected $hidden = ['customerName', 'customerKey'];
 
     /**
      * The attributes that should be cast.
@@ -180,6 +189,68 @@ class Bill extends Model
     public static function paidAtSaleSql(string $total = 'bills.total'): string
     {
         return "COALESCE(bills.paidAtSale, CASE WHEN bills.cashReceived < {$total} THEN bills.cashReceived ELSE {$total} END)";
+    }
+
+    /** The columns of the name are invisible (see the migration): a query without this does not read them. */
+    public function scopeWithCustomerName($query)
+    {
+        $query->select('bills.*')->addSelect('bills.customerName', 'bills.customerKey');
+    }
+
+    /** The name of the customer as it is in the database now. */
+    public function readCustomerName(): ?string
+    {
+        return static::whereKey($this->id)->toBase()->value('customerName');
+    }
+
+    /**
+     * Write, change, or remove (null) the name of the customer. A bill gets a name only while
+     * the customer owes money. A name that it has already can change also later.
+     *
+     * This is not an edit of the bill: nothing on the receipt changes, so `updated_at` (the date
+     * of the change on the receipt, and the limit of the plan) stays.
+     *
+     * @return bool false: the bill is paid and has no name, so nothing was saved
+     */
+    public function nameCustomer(?string $name): bool
+    {
+        $name = CustomerName::clean($name);
+        if ($name !== null && $this->load('payments')->owedCents() === 0 && $this->readCustomerName() === null)
+            return false;
+        static::whereKey($this->id)->toBase()->update(self::nameColumns($name));
+        return true;
+    }
+
+    /** @return array{customerName: ?string, customerKey: ?string} */
+    public static function nameColumns(?string $name): array
+    {
+        $name = CustomerName::clean($name);
+        return ['customerName' => $name, 'customerKey' => $name === null ? null : CustomerName::key($name)];
+    }
+
+    /** The bills with a name. MySQL does not select this index itself, and then it calculates the debt of each bill of the shop. */
+    public function scopeNamed($query)
+    {
+        $query->forceIndex('bills_customer_index')->whereNotNull('bills.customerKey');
+    }
+
+    /**
+     * The bills of the customers with each word of this text in the name, in any sequence: many
+     * people leave out the name in the middle. The search ignores the spaces of the name, because
+     * عبد الله and عبدالله are often one name.
+     *
+     * @param bool $exact only the customer with this name
+     */
+    public function scopeOfCustomer($query, string $name, bool $exact = false)
+    {
+        $key = CustomerName::key($name);
+        if ($exact || $key === '') {
+            $query->where('bills.customerKey', $key);
+            return;
+        }
+        $query->named();
+        foreach (array_unique(explode(' ', $key)) as $word)
+            $query->whereRaw("INSTR(REPLACE(bills.customerKey, ' ', ''), ?) > 0", [$word]);
     }
 
     /** SQL for what the customer still owes. */

@@ -15,8 +15,13 @@ import { useTranslation } from "react-i18next";
 type PropsProduct = {
   bill: IBill;
   onReceivePayment: () => void;
+  onShowCustomer: (name: string) => void;
 };
-export default function Product({ bill, onReceivePayment }: PropsProduct) {
+export default function Product({
+  bill,
+  onReceivePayment,
+  onShowCustomer,
+}: PropsProduct) {
   const auth = usePage<AuthPageProps>().props.auth;
   //The values of the sale, not the current tax rate, prices, and currency.
   const currency = bill.currency ?? undefined;
@@ -57,6 +62,19 @@ export default function Product({ bill, onReceivePayment }: PropsProduct) {
   return (
     <tr className="even:bg-blue-gray-50/50">
       <TD>
+        {bill.customerName && (
+          <button
+            type="button"
+            onClick={() => onShowCustomer(bill.customerName!)}
+            //No `title` and no `aria-label` with the name (CustomerNameInput).
+            className="mb-1 block min-h-[44px] max-w-[15rem] text-start text-base font-semibold text-gray-900 underline decoration-blue-gray-200 underline-offset-4 [overflow-wrap:anywhere] hover:decoration-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 lg:min-h-0"
+          >
+            <bdi>{bill.customerName}</bdi>
+            <span className="sr-only">
+              , {t("show all bills of this customer")}
+            </span>
+          </button>
+        )}
         <Tooltip content={t(isCopy ? "Copied" : "Copy")}>
           <button
             className="dev-style"

@@ -6,17 +6,22 @@ use App\Models\Bill;
 use App\Models\BillPayment;
 use App\Models\Business;
 use App\Models\Product;
+use App\Support\CustomerName;
 use App\Support\Money;
 use App\Support\SaleValues;
 use Inertia\Inertia;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use App\Http\Requests\Bill\StoreBillRequest;
+use App\Http\Requests\Bill\UpdateBillRequest;
 use Illuminate\Validation\ValidationException;
 
 class BillController extends Controller
@@ -27,15 +32,21 @@ class BillController extends Controller
     public function index(Request $request)
     {
         $business = $request->user()->business;
+        $filter = $this->listFilter($request);
+        // A tap on a name (exact) always shows this customer. A typed text that is a part of a name
+        // finds the bills of these customers, any other text (and each text with "#") a bill number.
+        $isName = $filter['exact'] || ($filter['search'] !== '' && !str_starts_with($filter['search'], '#')
+            && $business->bills()->ofCustomer($filter['search'])->exists());
         // The oldest debt first: the shop asks for this money first.
-        $bills = $business->bills()->orderBy('created_at', $request->boolean('unpaid') ? 'asc' : 'desc')->with([
+        $bills = $business->bills()->withCustomerName()->orderBy('created_at', $filter['unpaid'] ? 'asc' : 'desc')->with([
             'createdBy' => function ($query) {
                 $query->withTrashed();
             },
             'bill_details.product',
             'payments',
         ])
-            ->filter($request->only('search', 'product', 'unpaid'))
+            ->when($isName, fn ($query) => $query->ofCustomer($filter['search'], $filter['exact']))
+            ->filter(['search' => $isName ? null : $filter['search'], 'unpaid' => $filter['unpaid']])
             ->paginate(15)->appends($request->all());
         // The only bill of the last page was paid or deleted: show the page before it.
         if ($bills->currentPage() > $bills->lastPage()) {
@@ -43,11 +54,68 @@ class BillController extends Controller
             return redirect($bills->url($bills->lastPage()));
         }
 
+        $customers = $business->customersOf($bills->getCollection());
+        foreach ($bills as $bill)
+            $bill->setAttribute('customer', $customers[$bill->customerKey ?? ''] ?? null)->makeVisible('customerName');
         return Inertia::render('Authenticated/Bills/index', [
             'bills' => $bills,
-            'filter' => $request->only('search', 'unpaid'),
+            'filter' => $filter,
             'unpaid' => $business->unpaidBills(),
+            // The customers of the search who owe money. Null: the search is not a name.
+            'customers' => $isName ? $business->debtors($filter['search'], $filter['exact']) : null,
         ]);
+    }
+
+    /**
+     * The search of the Bills page. The text can be the name of a customer, and server logs,
+     * the browser history, and other pages (Referer) keep an address. So the text comes in a
+     * POST, and the address of the list has it encrypted. Only an account of the same business
+     * gets the text back from the address.
+     */
+    public function search(Request $request): RedirectResponse
+    {
+        $search = $request->validate(['search' => 'nullable|string'])['search'] ?? null;
+        return $this->toList($request, $search, $request->boolean('exact'));
+    }
+
+    private function toList(Request $request, ?string $search, bool $exact): RedirectResponse
+    {
+        return to_route('bill.index', array_filter([
+            'unpaid' => $request->boolean('unpaid') ? 1 : null,
+            'q' => $search === null ? null : self::encrypted($search, $exact, $request->user()->business_id),
+        ]));
+    }
+
+    /** The search text for an address. listFilter() reads it. */
+    private static function encrypted(string $search, bool $exact, string $businessId): string
+    {
+        return Crypt::encryptString(json_encode([
+            'search' => Str::substr($search, 0, 2 * CustomerName::MAX),
+            'exact' => $exact,
+            'business' => $businessId,
+        ]));
+    }
+
+    /** @return array{search: string, exact: bool, unpaid: ?string} */
+    private function listFilter(Request $request): array
+    {
+        // A page of an older version sends a bill number.
+        ['q' => $q, 'search' => $search] = array_filter($request->query(), 'is_string') + ['q' => '', 'search' => ''];
+        try {
+            $text = json_decode(Crypt::decryptString($q), true);
+        } catch (DecryptException) {
+            // No text, or an address that somebody changed.
+            $text = [];
+        }
+        if (($text['business'] ?? null) !== $request->user()->business_id)
+            $text = ['search' => trim($search), 'exact' => false];
+        return ['search' => $text['search'], 'exact' => $text['exact'], 'unpaid' => $request->query('unpaid')];
+    }
+
+    /** The customers who owe money, for the field "Customer name": the page offers them while a person types. */
+    public function customers(Request $request): JsonResponse
+    {
+        return response()->json($request->user()->business->debtors(without: $request->query('without')));
     }
 
     /**Bill show can be accessed by anyone for QR link on the bill paper (Bill/Invoice page) */
@@ -66,15 +134,34 @@ class BillController extends Controller
             }
         ]);
 
+        $canReceive = Gate::allows('receivePayment', $bill);
         // A receipt (QR code link) is not a page for search engines.
         return Inertia::render('Authenticated/Bill/index', [
             'bill' => $this->receipt($bill),
             // The buttons of the shop.
             'can' => [
-                'receivePayment' => Gate::allows('receivePayment', $bill),
+                'receivePayment' => $canReceive,
                 'removePayment' => Gate::allows('update', $bill),
             ],
+            'debt' => $canReceive ? $this->debtOfCustomer($bill) : null,
         ])->withViewData(['meta' => ['robots' => 'noindex']]);
+    }
+
+    /**
+     * For the staff on the receipt page: what the customer owes when there are more unpaid bills
+     * than this one. Not the name, because the shop shows this page to the customer. The address
+     * of the list has the name encrypted.
+     */
+    private function debtOfCustomer(Bill $bill): ?array
+    {
+        $name = $bill->readCustomerName();
+        $debt = $name === null ? null : ($bill->business->debtors($name, exact: true)[0] ?? null);
+        if (!$debt || $debt['count'] < 2)
+            return null;
+        return [
+            'amounts' => $debt['amounts'],
+            'url' => route('bill.index', ['unpaid' => 1, 'q' => self::encrypted($name, true, $bill->business_id)]),
+        ];
     }
 
     /**
@@ -120,6 +207,7 @@ class BillController extends Controller
             $detail->product->price = $detail->price;
             $detail->product->name = $detail->productName;
         }
+        $bill->setAttribute('customerName', $bill->readCustomerName())->makeVisible('customerName');
         return $this->checkoutPage($request, $bill);
     }
 
@@ -164,8 +252,10 @@ class BillController extends Controller
             'currency' => $bill->currency,
             'cashReceived' => $bill->cashReceived,
             'owed' => $bill->owedCents() / 100,
+            'customerName' => $bill->readCustomerName(),
             'created_at' => $bill->created_at,
             'samePayment' => $request->query('again') !== 'payment',
+            'sameName' => $request->query('again') !== 'name',
         ] : null;
     }
 
@@ -229,6 +319,8 @@ class BillController extends Controller
             $bill->createdBy_id = $user->id;
             $bill->save();
             $bill->bill_details()->createMany($lines);
+            if ($validated['customerName'] ?? null)
+                $bill->nameCustomer($validated['customerName']);
             return $bill;
         };
         try {
@@ -294,6 +386,9 @@ class BillController extends Controller
             $bill->bill_details()->delete();
             $bill->bill_details()->createMany($lines);
             $this->settle($bill, $validated['rest'] ?? null);
+            // The page sends the name only when the cashier changed it.
+            if (array_key_exists('customerName', $validated))
+                $bill->nameCustomer($validated['customerName']);
             return true;
         });
 
@@ -399,7 +494,8 @@ class BillController extends Controller
         if ($this->hasSameItems($bill, $validated)) {
             $cents = fn ($amount) => $amount === null ? null : Money::cents($amount);
             $samePayment = $cents($bill->cashReceived) === $cents($validated['cashReceived'] ?? null);
-            return to_route('bill.create', ['saved' => $bill->id, 'again' => $samePayment ? 'same' : 'payment']);
+            $again = !$samePayment ? 'payment' : ($this->hasSameName($bill, $validated['customerName'] ?? null) ? 'same' : 'name');
+            return to_route('bill.create', ['saved' => $bill->id, 'again' => $again]);
         }
 
         throw ValidationException::withMessages([
@@ -419,7 +515,8 @@ class BillController extends Controller
             'later' => $bill->owedCents() > 0,
             default => $bill->owedCents() === 0 && $bill->payments->last()?->method === $rest,
         } && (!$sale || (Money::cents($sale['amount']) === $bill->paidAtSaleCents() && ($sale['method'] === 'digital') === ($bill->cashReceived === null)));
-        if ($samePayment && $this->hasSameItems($bill, $validated))
+        $sameName = !array_key_exists('customerName', $validated) || $this->hasSameName($bill, $validated['customerName']);
+        if ($samePayment && $sameName && $this->hasSameItems($bill, $validated))
             return $this->answerWithBill($bill, __('Successfully updated'));
 
         throw ValidationException::withMessages(['serverError' => __('This bill was saved as :number, without your last changes. To change it, open :number on the Bills page.', ['number' => self::number($bill)])])
@@ -431,6 +528,11 @@ class BillController extends Controller
         $quantities = fn ($lines) => collect($lines)->groupBy('product_id')
             ->map(fn ($sameProduct) => (int) $sameProduct->sum('quantity'))->sortKeys()->all();
         return $quantities($bill->bill_details) === $quantities($validated['bill_details']);
+    }
+
+    private function hasSameName(Bill $bill, ?string $name): bool
+    {
+        return $bill->readCustomerName() === CustomerName::clean($name);
     }
 
     /** The number of a bill, as the pages show it. */
@@ -460,6 +562,42 @@ class BillController extends Controller
     private function lockBill(Bill $bill): ?Bill
     {
         return Bill::whereKey($bill->id)->lockForUpdate()->first();
+    }
+
+    /**
+     * Write, change, or remove the name of the customer (Bill::nameCustomer()). A new name can
+     * also go on all other bills with the old name, for a name that the shop wrote wrong. The
+     * name goes away from one bill only: without it, the shop does not find the debt.
+     */
+    public function update(UpdateBillRequest $request, Bill $bill): RedirectResponse
+    {
+        ['customerName' => $name, 'shownName' => $shown] = $request->validated();
+        $isForAll = $request->boolean('allBills') && CustomerName::clean($name) !== null && CustomerName::clean($shown) !== null;
+        // Not locked: a search with a lock can also lock the bills of other customers.
+        $others = fn () => $bill->business->bills()->ofCustomer($shown, exact: true)->whereKeyNot($bill->id);
+        $ids = $isForAll ? $others()->pluck('bills.id') : collect();
+
+        $count = DB::transaction(function () use ($bill, $name, $shown, $others, $ids) {
+            // In the sequence of the payments for all bills of a customer.
+            $bill = Bill::whereKey([$bill->id, ...$ids])->orderBy('id')->lockForUpdate()->get()->find($bill->id);
+            if (!$bill)
+                return 0;
+            // The same request can arrive two times, after a lost answer.
+            if (!$this->hasSameName($bill, $shown) && !$this->hasSameName($bill, $name))
+                throw ValidationException::withMessages(['customerName' => __('This name was changed in another window. Check it, then save again.')]);
+            if (!$bill->nameCustomer($name))
+                throw ValidationException::withMessages(['customerName' => __('This bill is paid already. Nothing was saved.')]);
+            // Only the bills that still have the old name.
+            return 1 + ($ids->isEmpty() ? 0 : $others()->whereKey($ids)->toBase()->update(Bill::nameColumns($name)));
+        }, 3);
+        if ($count === 0)
+            return BillPaymentController::billIsGone();
+        $list = $name !== null && $request->boolean('showCustomer') ? $this->toList($request, $name, true) : redirect()->back();
+        return $list->with('success', match (true) {
+            $name === null => __('The name is removed.'),
+            $count > 1 => __('The name is saved on :count bills.', ['count' => $count]),
+            default => __('The name is saved.'),
+        });
     }
 
     /**

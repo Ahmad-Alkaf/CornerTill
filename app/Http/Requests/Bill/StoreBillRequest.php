@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Bill;
 
 use App\Models\BillPayment;
+use App\Support\CustomerName;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,9 @@ class StoreBillRequest extends FormRequest
             'salePayment' => 'nullable|array:amount,method',
             'salePayment.amount' => 'required_with:salePayment|decimal:0,2|min:0|max:' . BillPayment::MAX,
             'salePayment.method' => ['required_with:salePayment', Rule::in(BillPayment::METHODS)],
+
+            // Null: no name. An edit without it keeps the name of the bill.
+            'customerName' => 'nullable|string|max:' . CustomerName::MAX,
 
             'bill_details' => 'required|array|min:1',
             'bill_details.*.quantity' => 'required|integer|min:0|max:9999',

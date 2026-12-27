@@ -1,8 +1,10 @@
 import Checkbox from "@/Components/Checkbox";
 import AmountInput from "@/Components/Inputs/AmountInput";
+import CustomerNameInput from "@/Components/Inputs/CustomerNameInput";
 import RadioOptions from "@/Components/Inputs/RadioOptions";
 import { IBill, ICreateBill } from "@/types";
 import {
+  canHaveName,
   IEditPayment,
   IPaymentState,
   paymentOfSale,
@@ -104,6 +106,15 @@ export default function EditPayment({
       <p id="rest-message" role="alert" className="text-danger-700">
         {showUnpaid && t("Select when the customer pays.")}
       </p>
+      {canHaveName(bill, payment) && (
+        <CustomerNameInput
+          className="pt-2"
+          value={form.data.newName ?? bill.customerName ?? ""}
+          onChange={(name) => form.setData("newName", name)}
+          withoutBill={bill.id}
+          disabled={form.processing}
+        />
+      )}
 
       <div className="border-t border-gray-200 pt-1">
         <Checkbox

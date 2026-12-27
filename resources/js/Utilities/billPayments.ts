@@ -93,6 +93,14 @@ export function editPayment(
   return { paid: paid / 100, difference: difference / 100, rest };
 }
 
+/** A bill gets the name of a customer only while the customer owes money. A name that it has can change or go away. */
+export function canHaveName(
+  bill: Pick<IBill, "customerName">,
+  { rest }: IEditPayment,
+): boolean {
+  return rest === "later" || !!bill.customerName;
+}
+
 /** The payment at the sale, to correct it. */
 export function paymentOfSale(
   bill: Pick<IBill, "cashReceived">,

@@ -1,5 +1,6 @@
 import Checkbox from "@/Components/Checkbox";
 import AmountInput from "@/Components/Inputs/AmountInput";
+import CustomerNameInput from "@/Components/Inputs/CustomerNameInput";
 import Num from "@/Utilities/Num";
 import { UseBetterForm } from "@/Utilities/useBetterForm";
 import { IBill, ICreateBill } from "@/types";
@@ -44,6 +45,7 @@ export default function FormFields({
     if (keepPayment) return;
     form.setData("cashReceived", total);
     form.setData("rest", null);
+    form.setData("newName", undefined);
   }, []);
 
   useEffect(() => {
@@ -142,6 +144,14 @@ export default function FormFields({
             "The cash is less than the total. Correct it, or select “Customer pays later”.",
           )}
       </p>
+      {payLater && (
+        <CustomerNameInput
+          className="mt-3"
+          value={form.data.newName ?? ""}
+          onChange={(name) => form.setData("newName", name)}
+          disabled={form.processing}
+        />
+      )}
     </div>
   );
 }

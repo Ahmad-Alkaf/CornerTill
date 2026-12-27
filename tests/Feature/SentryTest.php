@@ -3,14 +3,20 @@
 namespace Tests\Feature;
 
 use App\Support\SentryScrubber;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Monolog\Formatter\LineFormatter;
+use Monolog\Handler\TestHandler;
 use Sentry\Event;
 use Sentry\ExceptionDataBag;
 use Sentry\UserDataBag;
 use Tests\TestCase;
+use Throwable;
 
 /**
  * Sentry error reports: off without a DSN, and no personal or business data
- * in a report (privacy policy, section 7).
+ * in a report (privacy policy, section 7). The server log has no form contents too.
  */
 class SentryTest extends TestCase
 {
@@ -72,6 +78,38 @@ class SentryTest extends TestCase
     public function test_message_without_sql_does_not_change(): void
     {
         $this->assertSame('Division by zero', SentryScrubber::withoutSql('Division by zero'));
+    }
+
+    /** A database error has the values of the query in its message, and a stack trace the arguments. */
+    public function test_a_database_error_does_not_write_the_form_contents_to_a_log_or_a_report(): void
+    {
+        Route::post('/test-error', fn () => $this->saveName(request()->all(), request('name')));
+        $log = new TestHandler();
+        $log->setFormatter(new LineFormatter(null, null, true, true, true));
+        logger()->driver()->getLogger()->setHandlers([$log]);
+        $reported = null;
+        app(ExceptionHandler::class)->reportable(function (Throwable $e) use (&$reported) {
+            $reported = $e;
+        });
+
+        $this->postJson('/test-error', ['name' => 'Abu Omar'])->assertStatus(500);
+
+        $this->assertCount(1, $log->getRecords());
+        $text = $log->getRecords()[0]->formatted;
+        $this->assertStringContainsString('SQL: update no_such_table set name = ?)', $text);
+        $this->assertStringContainsString('saveName', $text);
+        $this->assertStringNotContainsString('Abu', $text);
+        // What the error report reads.
+        for ($e = $reported; $e !== null; $e = $e->getPrevious()) {
+            $this->assertStringNotContainsString('Abu', $e->getMessage());
+            foreach ($e->getTrace() as $frame)
+                $this->assertStringNotContainsString('Abu', json_encode($frame['args'] ?? [], JSON_PARTIAL_OUTPUT_ON_ERROR));
+        }
+    }
+
+    private function saveName(array $form, string $name): void
+    {
+        DB::update('update no_such_table set name = ?', [$name]);
     }
 
     public function test_page_has_no_browser_dsn_tag_when_the_variable_is_empty(): void

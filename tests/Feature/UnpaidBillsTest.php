@@ -196,7 +196,7 @@ class UnpaidBillsTest extends TestCase
 
         $this->travelTo('2026-06-20 09:00:00');
         $this->pay($bill, 120, 220)->assertSessionHasNoErrors()->assertRedirect(route('bill.index'))
-            ->assertSessionHas('success', "Payment saved. The customer still owes $\u{202F}100.");
+            ->assertSessionHas('success', "Payment saved. Still owed on this bill: $\u{202F}100.");
         $this->assertSame(100.0, $this->owed($bill));
         $this->travelTo('2026-06-25 09:00:00');
         $this->pay($bill, 100, 100, ['method' => 'digital'])->assertSessionHasNoErrors()
@@ -229,7 +229,7 @@ class UnpaidBillsTest extends TestCase
     {
         $amount = 'Enter an amount up to 999,999,999 with at most 2 decimals, for example 12.50.';
         return [
-            'more than the debt' => [100, ['amount' => 220.01], 'amount', "The customer owes only $\u{202F}220."],
+            'more than the debt' => [100, ['amount' => 220.01], 'amount', "Only $\u{202F}220 is owed on this bill."],
             'zero' => [100, ['amount' => 0], 'amount', 'The amount field must be greater than 0.'],
             'below zero' => [100, ['amount' => -5], 'amount', 'The amount field must be greater than 0.'],
             'a part of a cent' => [100, ['amount' => 1.005], 'amount', $amount],
@@ -239,7 +239,7 @@ class UnpaidBillsTest extends TestCase
             'a bill that is paid' => [320, [], 'amount', 'This bill is paid already. Nothing was saved.'],
             'a bill that was paid with change' => [400, [], 'amount', 'This bill is paid already. Nothing was saved.'],
             'a bill that was paid digitally' => [null, [], 'amount', 'This bill is paid already. Nothing was saved.'],
-            'the page shows an old debt' => [150, [], 'amount', "This bill changed in another window. The customer owes $\u{202F}170 now. Save again only if this is new money."],
+            'the page shows an old debt' => [150, [], 'amount', "This bill changed in another window. $\u{202F}170 is owed on it now. Save again only if this is new money."],
         ];
     }
 
@@ -274,14 +274,20 @@ class UnpaidBillsTest extends TestCase
         $this->assertSame(0.0, $this->owed($bill));
     }
 
-    public function test_the_id_of_a_payment_of_another_bill_does_not_stop_a_payment(): void
+    /** The amount can also be the amount of the other bill, so it is not saved. */
+    public function test_the_id_of_a_payment_of_another_bill_saves_nothing(): void
     {
         [$first, $second] = [$this->sell(100), $this->sell(100)];
         $this->pay($first, 5, 220, ['id' => '01jxs0000000000000000000aa'])->assertSessionHasNoErrors();
 
-        $this->pay($second, 7, 220, ['id' => '01jxs0000000000000000000aa'])->assertSessionHasNoErrors();
+        foreach ([5, 7] as $amount)
+            $this->pay($second, $amount, 220, ['id' => '01jxs0000000000000000000aa'])->assertSessionMissing('success')->assertSessionHasErrors([
+                'amount' => 'This payment was sent before for other bills, so nothing was saved now. Check the customer and the amount, then save again.', 'id',
+            ]);
 
-        $this->assertSame([215.0, 213.0], [$this->owed($first), $this->owed($second)]);
+        $this->assertSame([215.0, 220.0], [$this->owed($first), $this->owed($second)]);
+        // The page makes a new ID.
+        $this->pay($second, 7, 220)->assertSessionHasNoErrors();
     }
 
     public function test_a_payment_for_a_bill_that_was_deleted_goes_back_to_the_list(): void
@@ -289,7 +295,7 @@ class UnpaidBillsTest extends TestCase
         $bill = $this->sell(100);
         $payment = ['id' => '01jxs0000000000000000000aa', 'amount' => 220, 'method' => 'cash', 'owed' => 220];
         $this->delete(route('bill.destroy', $bill))->assertSessionHasNoErrors();
-        $message = 'This bill was changed or deleted in another window. Open it again on the Bills page.';
+        $message = 'Nothing was saved. This bill was deleted in another window.';
 
         // The list keeps its filter. The page of the bill does not exist any more.
         $list = route('bill.index', ['unpaid' => 1]);
@@ -305,7 +311,7 @@ class UnpaidBillsTest extends TestCase
         $bill = $this->sell(100);
         $this->edit($bill, 9, ['rest' => 'later'])->assertSessionHasNoErrors();
 
-        $this->pay($bill, 220, 220)->assertSessionHasErrors(['amount' => "This bill changed in another window. The customer owes $\u{202F}188 now. Save again only if this is new money."]);
+        $this->pay($bill, 220, 220)->assertSessionHasErrors(['amount' => "This bill changed in another window. $\u{202F}188 is owed on it now. Save again only if this is new money."]);
         $this->assertSame(0, BillPayment::count());
         $this->pay($bill, 188, 188)->assertSessionHasNoErrors();
     }
@@ -699,7 +705,7 @@ class UnpaidBillsTest extends TestCase
         $this->assertSame([2, '2026-06-17T10:00:00.000000Z'], [$unpaid['count'], $unpaid['oldest']]);
 
         // An old debt is paid in its own currency.
-        $this->pay($dollars, 40, 220)->assertSessionHas('success', "Payment saved. The customer still owes $\u{202F}180.");
+        $this->pay($dollars, 40, 220)->assertSessionHas('success', "Payment saved. Still owed on this bill: $\u{202F}180.");
         $this->pay($euros, 5, 20, ['method' => 'digital'])->assertSessionHasNoErrors();
         $this->assertEquals([
             ['currency' => '$', 'cash' => 40, 'digital' => 0],

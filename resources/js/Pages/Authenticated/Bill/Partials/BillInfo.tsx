@@ -7,6 +7,7 @@ import Num from "@/Utilities/Num";
 import { receiptTotals } from "@/Utilities/billTotals";
 import PaymentInfo from "./PaymentInfo";
 import OpenPaymentBar from "./OpenPaymentBar";
+import { ICustomerDebt } from "..";
 import QRCode from "react-qr-code";
 import FromDate from "@/Utilities/FromDate";
 import Logo from "@/Components/Logo/Logo";
@@ -20,9 +21,11 @@ const amountClass = "print-narrow:inline-block";
 export default function BillInfo({
   bill,
   can,
+  debt,
 }: {
   bill: IReceipt;
   can: { receivePayment: boolean; removePayment: boolean };
+  debt: ICustomerDebt | null;
 }) {
   const { taxPercent, currency } = bill;
   const totals = useMemo(() => receiptTotals(bill), [bill]);
@@ -32,7 +35,12 @@ export default function BillInfo({
   return (
     <div className="flex min-h-screen flex-col items-center pt-6 print:pt-0 sm:justify-center sm:pt-0">
       {can.receivePayment && (
-        <OpenPaymentBar bill={bill} totals={totals} currency={currency} />
+        <OpenPaymentBar
+          bill={bill}
+          totals={totals}
+          currency={currency}
+          debt={debt}
+        />
       )}
       <div className="mt-6 w-full overflow-hidden bg-white px-6 pb-2 pt-4 shadow-md print:mt-4 print:overflow-visible print:px-0 print-narrow:text-sm sm:max-w-md sm:rounded-lg">
         <section className="space-y-4">

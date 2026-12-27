@@ -166,6 +166,7 @@ return [
         'country' => 'الدولة',
         'countryCallingCode' => 'رمز الاتصال الدولي',
         'currency' => 'العملة',
+        'customerName' => 'اسم العميل',
         'description' => 'الوصف',
         'imageFile' => 'الصورة',
         'img' => 'الصورة',
