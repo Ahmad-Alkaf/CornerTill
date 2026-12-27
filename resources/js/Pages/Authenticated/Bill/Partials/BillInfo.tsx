@@ -1,10 +1,12 @@
 import KeyValue from "@/Utilities/KeyValue";
-import { IBill } from "@/types";
+import { IReceipt } from "@/types";
 import React, { useMemo } from "react";
 import BillDetailsTable from "./BillDetailsTable";
 import ID from "@/Utilities/ID";
 import Num from "@/Utilities/Num";
-import { saleTotals, saleUnitPrice } from "@/Utilities/saleValues";
+import { receiptTotals } from "@/Utilities/billTotals";
+import PaymentInfo from "./PaymentInfo";
+import OpenPaymentBar from "./OpenPaymentBar";
 import QRCode from "react-qr-code";
 import FromDate from "@/Utilities/FromDate";
 import Logo from "@/Components/Logo/Logo";
@@ -15,29 +17,23 @@ import { useTranslation } from "react-i18next";
 //next line as one piece.
 const amountClass = "print-narrow:inline-block";
 
-export default function BillInfo({ bill }: { bill: IBill }) {
-  if (!bill.business)
-    throw new Error("Business expected to be defined got:" + bill.business);
-
-  //The values of the sale, not the current values of the business.
-  const taxPercent = bill.taxPercent ?? bill.business.taxPercent;
-  const currency = bill.currency ?? bill.business.currency;
-  const totals = useMemo(
-    () =>
-      saleTotals(
-        bill.bill_details.map((d) => ({
-          price: saleUnitPrice(d),
-          quantity: d.quantity,
-        })),
-        taxPercent,
-      ),
-    [bill.bill_details, taxPercent],
-  );
+export default function BillInfo({
+  bill,
+  can,
+}: {
+  bill: IReceipt;
+  can: { receivePayment: boolean; removePayment: boolean };
+}) {
+  const { taxPercent, currency } = bill;
+  const totals = useMemo(() => receiptTotals(bill), [bill]);
 
   const { t } = useTranslation();
 
   return (
     <div className="flex min-h-screen flex-col items-center pt-6 print:pt-0 sm:justify-center sm:pt-0">
+      {can.receivePayment && (
+        <OpenPaymentBar bill={bill} totals={totals} currency={currency} />
+      )}
       <div className="mt-6 w-full overflow-hidden bg-white px-6 pb-2 pt-4 shadow-md print:mt-4 print:overflow-visible print:px-0 print-narrow:text-sm sm:max-w-md sm:rounded-lg">
         <section className="space-y-4">
           <header className="print:[overflow-wrap:anywhere]">
@@ -45,7 +41,7 @@ export default function BillInfo({ bill }: { bill: IBill }) {
               {/* فاتورة ضريبية مبسطة */}
               {t("Simplified Invoice")}
             </h1>
-            {bill.business?.logo && (
+            {bill.business.logo && (
               <Logo
                 className="mx-auto mb-3 h-24 w-auto rounded"
                 businessLogo={bill.business.logo}
@@ -77,7 +73,10 @@ export default function BillInfo({ bill }: { bill: IBill }) {
               k={t("Date")}
               v={
                 <span>
-                  {new Date(bill.created_at).toLocaleDateString("en-ca")}
+                  {/* <bdi>: in Arabic, year-month-day as in the list of the payments. */}
+                  <bdi>
+                    {new Date(bill.created_at).toLocaleDateString("en-ca")}
+                  </bdi>
                   <span className="print:hidden">
                     {" "}
                     ({<FromDate date={bill.created_at} />})
@@ -85,8 +84,18 @@ export default function BillInfo({ bill }: { bill: IBill }) {
                 </span>
               }
             />
+            {bill.changed_at && (
+              <KeyValue
+                k="Changed on"
+                v={
+                  <bdi>
+                    {new Date(bill.changed_at).toLocaleDateString("en-ca")}
+                  </bdi>
+                }
+              />
+            )}
             <KeyValue k="Invoice ID" v={<ID id={bill.id} />} />
-            <KeyValue k="Cashier" v={bill.created_by?.name ?? t("N/A")} />
+            <KeyValue k="Cashier" v={bill.cashier ?? t("N/A")} />
           </section>
 
           <BillDetailsTable bill={bill} />
@@ -133,38 +142,13 @@ export default function BillInfo({ bill }: { bill: IBill }) {
               valueClassName={"!text-primary-700 " + amountClass}
             />
           </section>
-          <section>
-            <KeyValue
-              k="Received"
-              valueClassName={amountClass}
-              v={
-                <Num
-                  amount={bill.cashReceived}
-                  noAmount={t("Digital Payment")}
-                  currency={currency}
-                  showCurrency
-                />
-              }
-            />
-            {bill.cashReceived &&
-              <KeyValue
-                k="Remaining"
-                valueClassName={amountClass}
-                v={
-                  <Num
-                    amount={
-                      bill.cashReceived === null
-                        ? null
-                        : bill.cashReceived - totals.total
-                    }
-                    noAmount="Digital Payment"
-                    currency={currency}
-                    showCurrency
-                  />
-                }
-              />
-            }
-          </section>
+          <PaymentInfo
+            bill={bill}
+            totals={totals}
+            currency={currency}
+            can={can}
+            amountClass={amountClass}
+          />
 
           <section className="flex justify-center">
             {/* Without the query string: the receipt printed after a sale has

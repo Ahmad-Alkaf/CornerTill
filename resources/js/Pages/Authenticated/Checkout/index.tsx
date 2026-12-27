@@ -17,6 +17,7 @@ import useBetterForm, { UseBetterForm } from "@/Utilities/useBetterForm";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import axios from "axios";
+import refreshCart from "@/Utilities/refreshCart";
 import { forgetKeptCart, readKeptCart } from "@/Utilities/keptCart";
 import ulid from "@/Utilities/ulid";
 import SavedBeforeModal, {
@@ -83,42 +84,10 @@ export default function Checkout({
   }, [isNewCheckout]);
 
   //A cart that comes back from the browser history (reload, Back) holds the
-  //product objects of that time. Refresh them once: a product of the edited
-  //bill keeps the values of its sale, any other product gets its current price
-  //from the server, and a product that no longer exists leaves the cart.
-  //The quantities stay. So the totals and the change due match what the server stores.
+  //product objects of that time. Refresh them once.
   useEffect(() => {
-    const lines = form.data.bill_details;
-    if (lines.length === 0) return;
     let cancelled = false;
-    Promise.all(
-      lines.map(async (line): Promise<[string, IProduct | null]> => {
-        const ofSale = bill?.bill_details.find(
-          (t) => t.product_id === line.product_id,
-        );
-        if (ofSale) return [line.product_id, ofSale.product];
-        try {
-          const response = await axios.get<IProduct>(
-            route("product.show", line.product_id),
-          );
-          return [line.product_id, response.data];
-        } catch {
-          return [line.product_id, null];
-        }
-      }),
-    ).then((pairs) => {
-      if (cancelled) return;
-      const fresh = new Map(pairs);
-      //Merge into the current cart: lines added meanwhile stay as they are.
-      form.setAllData((b) => ({
-        ...b,
-        bill_details: b.bill_details.flatMap((line) => {
-          if (!fresh.has(line.product_id)) return [line];
-          const product = fresh.get(line.product_id);
-          return product ? [{ ...line, product }] : [];
-        }),
-      }));
-    });
+    refreshCart(form, bill, () => cancelled);
     return () => {
       cancelled = true;
     };

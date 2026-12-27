@@ -10,6 +10,7 @@ return [
         'countryCallingCode' => 'phone code',
         'imageFile' => 'image',
         'logoFile' => 'logo',
+        'method' => 'payment method',
         'taxIdentificationNumber' => 'tax identification number',
         'taxPercent' => 'tax rate',
         'business.name' => 'business name',

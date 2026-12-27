@@ -13,6 +13,7 @@ export default function BillsHeader({ totalResult }: { totalResult: number }) {
 
   const [filter, setFilter] = useState<IFilterBill>({
     search: filterProps.search ?? "",
+    unpaid: filterProps.unpaid ? "1" : "",
   });
 
   const prevFilter = usePrevious(filter);
@@ -37,7 +38,7 @@ export default function BillsHeader({ totalResult }: { totalResult: number }) {
 
   return (
     <div className="block justify-between py-2 md:flex">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 md:flex-nowrap">
         <h2 className="me-4 text-xl font-semibold leading-tight text-gray-800">
           {t("Bills")}
         </h2>
@@ -59,6 +60,28 @@ export default function BillsHeader({ totalResult }: { totalResult: number }) {
           required={false}
           disabled={false}
         />
+
+        <div
+          role="group"
+          aria-label={t("Show")}
+          className="flex overflow-hidden rounded-md border border-blue-gray-200"
+        >
+          {["", "1"].map((unpaid) => (
+            <button
+              key={unpaid}
+              type="button"
+              aria-pressed={filter.unpaid === unpaid}
+              onClick={() => setFilter((p) => ({ ...p, unpaid }))}
+              className={`min-h-[44px] whitespace-nowrap px-4 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 ${
+                filter.unpaid === unpaid
+                  ? "bg-stone-800 text-white"
+                  : "bg-white text-gray-800 hover:bg-blue-gray-50"
+              }`}
+            >
+              {t(unpaid ? "Unpaid" : "All bills")}
+            </button>
+          ))}
+        </div>
 
         {filter.search && prevFilter?.search === filter.search && (
           <TotalResult

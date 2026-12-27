@@ -49,6 +49,15 @@ class BillPolicy
     }
 
     /**
+     * Each account of the business can receive the money of a customer who pays later:
+     * the customer can come back to another cashier.
+     */
+    public function receivePayment(User $user, Bill $bill): bool
+    {
+        return $user->business_id == $bill->business_id;
+    }
+
+    /**
      * Determine whether the user can delete the model.
      */
     public function delete(User $user, Bill $bill): bool

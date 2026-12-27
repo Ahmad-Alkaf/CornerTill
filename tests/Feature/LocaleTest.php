@@ -112,7 +112,7 @@ class LocaleTest extends TestCase
             ->post(route('bill.store'), ['cashReceived' => null, 'bill_details' => [['product_id' => $tea->id, 'quantity' => 1]], ...$extra]);
 
         $sale('ar')->assertSessionHas('success', 'تم الإنشاء بنجاح');
-        $sale('ar', ['id' => session('createdUpdatedBillId')])->assertSessionHas('success', 'تم التحديث بنجاح');
+        $sale('ar', ['id' => session('createdUpdatedBillId'), 'lastEditId' => null])->assertSessionHas('success', 'تم التحديث بنجاح');
         $sale('en')->assertSessionHas('success', 'Successfully created');
     }
 

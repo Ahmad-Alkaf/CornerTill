@@ -14,12 +14,12 @@ class FillSaleValues extends Command
 {
     protected $signature = 'bills:fill-sale-values';
 
-    protected $description = 'Fill the stored tax rate, currency, unit price, and product name of bills that do not have them yet';
+    protected $description = 'Fill the stored tax rate, currency, total, unit price, and product name of bills that do not have them yet';
 
     public function handle(): int
     {
         $filled = SaleValues::fillMissing();
-        $line = "Filled sale values: bills={$filled['bills']}, bill_details={$filled['bill_details']}, riyal_signs={$filled['riyal_signs']}";
+        $line = "Filled sale values: bills={$filled['bills']}, bill_details={$filled['bill_details']}, riyal_signs={$filled['riyal_signs']}, totals={$filled['totals']}";
         if (array_sum($filled) > 0)
             Log::info($line);
         $this->line($line);

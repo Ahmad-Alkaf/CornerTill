@@ -68,13 +68,21 @@ export interface ICreateProduct {
 }
 
 export interface ICreateBill {
-  /** ID of the bill that a Submit of this cart makes. A second Submit of the same
-   * cart sends the same ID, so the server does not save it two times. */
+  /** ID of the bill, or of the edit, that a Submit of this cart makes. A second Submit of the
+   * same cart sends the same ID, so the server does not save it two times. */
   newId?: string;
   /** This cart at its last Submit (cartKey()). When the cart is still the same, the
    * payment window keeps the payment that was submitted. */
   submittedCart?: string;
+  /** The cash that the customer handed over at the sale. Null: paid digitally. */
   cashReceived: number | null;
+  /** A new bill: "later" when the customer does not pay all of it now. An edited bill: how the
+   * customer pays the difference to the new total. */
+  rest?: IPaymentMethod | "later" | null;
+  /** An edited bill that costs less than the customer paid: how the shop gives money back. */
+  giveBack?: IPaymentMethod;
+  /** An edited bill: the correction of a payment at the sale that was entered wrong. */
+  salePayment?: ISalePayment;
   bill_details: ICreateBillDetail[];
 }
 
@@ -89,6 +97,75 @@ export interface IBill extends ICreateBill, BasicModel {
   taxPercent: number | null;
   /** Currency of the sale. Null only if the business had none. */
   currency: string | null;
+  /** What the customer had to pay, tax included. Null only for a bill that is not filled yet. */
+  total: number | null;
+  /** The money for the bill at the sale, without the change. Null: no edit changed the bill, so
+   * it comes from `cashReceived` and `total` (Utilities/billPayments.ts). */
+  paidAtSale: number | null;
+  /** The last edit. Null: never edited. */
+  editId: string | null;
+  /** The payments after the sale, the oldest first. */
+  payments?: IBillPayment[];
+}
+
+export type IPaymentMethod = "cash" | "digital";
+
+export interface ISalePayment {
+  /** Without the change. */
+  amount: number;
+  method: IPaymentMethod;
+}
+
+export interface IBillPayment {
+  id: string;
+  /** Below 0: money that the shop gave back after an edit made the bill smaller. */
+  amount: number;
+  method: IPaymentMethod;
+  created_at: string;
+}
+
+/** The page data of a receipt: only what the receipt shows, because each person with the
+ * link can read it (BillController::receipt()). */
+export interface IReceipt {
+  id: string;
+  created_at: string;
+  /** The date of the last edit. */
+  changed_at: string | null;
+  cashReceived: number | null;
+  paidAtSale: number | null;
+  taxPercent: number;
+  currency: string;
+  total: number;
+  /** The name of the account that made the bill. */
+  cashier: string | null;
+  business: Pick<
+    IBusiness,
+    "name" | "logo" | "address" | "taxIdentificationNumber"
+  >;
+  bill_details: IReceiptLine[];
+  payments: IBillPayment[];
+}
+
+export interface IReceiptLine {
+  id: string;
+  quantity: number;
+  price: number | null;
+  productName: string;
+  img: string | null;
+}
+
+/** What all customers still owe, with one amount for each currency. */
+export interface IUnpaidBills {
+  count: number;
+  /** Date of the oldest bill that is not paid. */
+  oldest: string | null;
+  amounts: ICurrencyAmount[];
+}
+
+export interface ICurrencyAmount {
+  /** Null only for a bill that is not filled yet. */
+  currency: string | null;
+  amount: number;
 }
 
 export interface ICreateBillDetail {
@@ -183,7 +260,10 @@ export interface IFilterProduct extends IFilter {
   "stock-lowest";
 }
 
-export interface IFilterBill extends IFilter { }
+export interface IFilterBill extends IFilter {
+  /** "1": only the bills that are not paid. */
+  unpaid?: string;
+}
 
 export interface IFilterCheckout extends IFilter {
   barcode: string;
@@ -195,7 +275,8 @@ export interface IDashboard {
     sales: { value: number; increase: number }; //Total amount of bills' total-price (tax included) (last 24 hours)
     bills: { value: number; increase: number }; //number of bills (last 7 days)
     productsCount: number; //number of products (all time).
-    cashPaymentPercentage: number; //percentage of using cash payment method (last 7 days)
+    cashPaymentPercentage: number; //percentage of the received money that was cash (last 7 days)
+    credit: { receivedToday: ({ currency: string } & Record<IPaymentMethod, number>)[]; unpaid: IUnpaidBills } | null; //null: no debt, and no payment after a sale
   };
   charts: {
     billsDailyCount: [number, number, number, number, number, number, number];

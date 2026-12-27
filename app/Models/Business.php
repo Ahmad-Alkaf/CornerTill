@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\User;
 use App\Support\Currency;
+use Illuminate\Support\Carbon;
 use Laravel\Paddle\Billable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -202,5 +203,24 @@ class Business extends Model
     public function bills(): HasMany
     {
         return $this->hasMany(Bill::class);
+    }
+
+    /**
+     * What all customers still owe. One amount for each currency: a bill keeps the
+     * currency of its sale when the business changes its currency.
+     *
+     * @return array{count: int, oldest: ?string, amounts: array<int, array{currency: ?string, amount: float}>}
+     */
+    public function unpaidBills(): array
+    {
+        $rows = $this->bills()->unpaid()->toBase()->groupBy('currency')->orderBy('currency')
+            ->selectRaw('currency, COUNT(*) AS bills, SUM(' . Bill::owedSql() . ') AS owed, MIN(bills.created_at) AS oldest')
+            ->get();
+
+        return [
+            'count' => (int) $rows->sum('bills'),
+            'oldest' => $rows->isEmpty() ? null : Carbon::parse($rows->min('oldest'))->toJSON(),
+            'amounts' => $rows->map(fn ($row) => ['currency' => $row->currency, 'amount' => round((float) $row->owed, 2)])->all(),
+        ];
     }
 }

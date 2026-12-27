@@ -1,10 +1,6 @@
 import Num from "@/Utilities/Num";
-import {
-  saleLineAmounts,
-  saleProductName,
-  saleUnitPrice,
-} from "@/Utilities/saleValues";
-import { IBillDetail } from "@/types";
+import { saleLineAmounts } from "@/Utilities/saleValues";
+import { IReceiptLine } from "@/types";
 import React from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,27 +8,21 @@ export default function BillDetailRow({
   transaction,
   amounts,
 }: {
-  transaction: IBillDetail;
+  transaction: IReceiptLine;
   /** The amounts of this line (see saleLineAmounts); null: the line has no price. */
   amounts: ReturnType<typeof saleLineAmounts>[number];
 }) {
   const { t } = useTranslation();
-  //The values of the sale, not the current values of the product.
-  const price = saleUnitPrice(transaction);
-  const name = saleProductName(transaction);
+  const { price, productName: name, img } = transaction;
   return (
     <>
       <tr className="h-10 max-h-10 border-x border-t">
         {/* The image is not printed, so its column needs no width there. */}
         <td className="flex h-10 w-14 items-center justify-center print:w-0">
-          {transaction.product.img && (
+          {img && (
             <img
               className="max-w-14 max-h-10 print:hidden"
-              src={
-                transaction.product.img.startsWith("http")
-                  ? transaction.product.img
-                  : "/products-images/" + transaction.product.img
-              }
+              src={img.startsWith("http") ? img : "/products-images/" + img}
               alt={"Image of Product " + name}
             />
           )}
